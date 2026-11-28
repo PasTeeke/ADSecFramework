@@ -1,4 +1,4 @@
-﻿# Accès à l'annuaire d'ADSF.Collect, tous en lecture.
+﻿# Accès à l'annuaire d'ADSF.Discovery, tous en lecture.
 # Chaque appel au module ActiveDirectory passe par une de ces fonctions : les tests les
 # remplacent par des simulations, et l'audit statique vérifie qu'aucune n'écrit.
 # Les identifiants de la session restent dans ADSF.Core : ces fonctions les obtiennent en
@@ -20,7 +20,7 @@ function Get-ADSFCoreModule {
     return $core
 }
 
-function Assert-ADSFCollectDirectoryModule {
+function Assert-ADSFDiscoveryDirectoryModule {
     <#
     .SYNOPSIS
         Vérifie que le module ActiveDirectory (RSAT) est disponible, sinon lève ADSF.CORE.001.
@@ -32,7 +32,7 @@ function Assert-ADSFCollectDirectoryModule {
     & $core { Assert-ADSFActiveDirectoryModule }
 }
 
-function Get-ADSFCollectDirectoryParameter {
+function Get-ADSFDiscoveryDirectoryParameter {
     <#
     .SYNOPSIS
         Paramètres communs des appels AD de la session : -Server, -Credential, -ErrorAction Stop.
@@ -47,7 +47,7 @@ function Get-ADSFCollectDirectoryParameter {
     return (& $core { param($TargetServer) Get-ADSFDirectoryParameter -Server $TargetServer } $Server)
 }
 
-function Get-ADSFCollectRootDse {
+function Get-ADSFDiscoveryRootDse {
     <#
     .SYNOPSIS
         Lit l'objet RootDSE du contrôleur de domaine (contextes de nommage, niveaux fonctionnels).
@@ -58,11 +58,11 @@ function Get-ADSFCollectRootDse {
         [string]$Server
     )
 
-    $parameters = Get-ADSFCollectDirectoryParameter -Server $Server
+    $parameters = Get-ADSFDiscoveryDirectoryParameter -Server $Server
     return (Get-ADRootDSE @parameters)
 }
 
-function Get-ADSFCollectForest {
+function Get-ADSFDiscoveryForest {
     <#
     .SYNOPSIS
         Lit l'objet forêt (Get-ADForest).
@@ -73,11 +73,11 @@ function Get-ADSFCollectForest {
         [string]$Server
     )
 
-    $parameters = Get-ADSFCollectDirectoryParameter -Server $Server
+    $parameters = Get-ADSFDiscoveryDirectoryParameter -Server $Server
     return (Get-ADForest @parameters)
 }
 
-function Get-ADSFCollectDomain {
+function Get-ADSFDiscoveryDomain {
     <#
     .SYNOPSIS
         Lit l'objet domaine (Get-ADDomain).
@@ -88,11 +88,11 @@ function Get-ADSFCollectDomain {
         [string]$Server
     )
 
-    $parameters = Get-ADSFCollectDirectoryParameter -Server $Server
+    $parameters = Get-ADSFDiscoveryDirectoryParameter -Server $Server
     return (Get-ADDomain @parameters)
 }
 
-function Get-ADSFCollectDomainController {
+function Get-ADSFDiscoveryDomainController {
     <#
     .SYNOPSIS
         Liste les contrôleurs de domaine du domaine (Get-ADDomainController -Filter *).
@@ -103,11 +103,11 @@ function Get-ADSFCollectDomainController {
         [string]$Server
     )
 
-    $parameters = Get-ADSFCollectDirectoryParameter -Server $Server
+    $parameters = Get-ADSFDiscoveryDirectoryParameter -Server $Server
     return @(Get-ADDomainController -Filter '*' @parameters)
 }
 
-function Get-ADSFCollectObject {
+function Get-ADSFDiscoveryObject {
     <#
     .SYNOPSIS
         Recherche LDAP en lecture (Get-ADObject) avec une liste explicite d'attributs.
@@ -134,6 +134,6 @@ function Get-ADSFCollectObject {
         [string]$Server
     )
 
-    $parameters = Get-ADSFCollectDirectoryParameter -Server $Server
+    $parameters = Get-ADSFDiscoveryDirectoryParameter -Server $Server
     return @(Get-ADObject -SearchBase $SearchBase -SearchScope $SearchScope -LDAPFilter $LDAPFilter -Properties $Properties -ResultPageSize 500 @parameters)
 }

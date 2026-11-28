@@ -10,7 +10,7 @@ $script:Utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList 
 
 # Modules qui ne doivent jamais écrire dans l'annuaire ni dans les GPO.
 # Seul ADSF.Plan (lot ultérieur) appliquera les plans approuvés.
-$script:ReadOnlyModules = @('ADSF.Logging', 'ADSF.Configuration', 'ADSF.Core', 'ADSF.Collect')
+$script:ReadOnlyModules = @('ADSF.Logging', 'ADSF.Configuration', 'ADSF.Core', 'ADSF.Discovery', 'ADSF.Inventory')
 
 function Get-ADSFTestRepositoryRoot {
     <#

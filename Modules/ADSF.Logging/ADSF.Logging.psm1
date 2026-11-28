@@ -33,7 +33,8 @@ $script:EventIdBase = @{
     'ADSF.Core'          = 1000
     'ADSF.Logging'       = 2000
     'ADSF.Configuration' = 3000
-    'ADSF.Collect'       = 4000
+    'ADSF.Discovery'     = 4000
+    'ADSF.Inventory'     = 5000
 }
 $script:SensitiveNamePattern = '(?i)(password|passwd|pwd|secret|credential|token|key)'
 $script:SensitiveNameAllowList = @('tokenGroups', 'tokenGroupsGlobalAndUniversal', 'msDS-KeyVersionNumber', 'KeyVersionNumber', 'RegistryKey', 'KeyName')

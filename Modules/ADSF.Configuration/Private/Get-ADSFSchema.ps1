@@ -7,7 +7,7 @@
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)]
-        [ValidateSet('Settings', 'ClientProfile', 'TierModel', 'Exceptions')]
+        [ValidateSet('Settings', 'ClientProfile', 'TierModel', 'Exceptions', 'SnapshotManifest', 'SnapshotRecord')]
         [string]$Kind
     )
 

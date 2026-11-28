@@ -3,18 +3,19 @@
 Framework PowerShell modulaire d'administration, de sécurisation, de tiering et d'audit
 Active Directory, conçu pour un prestataire qui intervient chez plusieurs clients.
 
-**Version 0.2.0 : lots 0 (fondations) et 1 (collecte).** Cette version lit l'annuaire et en
-écrit un instantané, sans règle d'audit, sans rapport et sans aucune modification de
-l'annuaire. Modules livrés :
+**Version 0.2.0 : lots 0 (fondations) et 1 (connaissance).** Cette version lit l'annuaire et
+le SYSVOL et en écrit un snapshot, sans règle d'audit, sans rapport et sans aucune
+modification. Modules livrés :
 
 | Module | Rôle |
 |---|---|
 | `ADSF.Logging` | Journal JSONL chaîné par empreintes SHA-256, erreurs typées `ADSF.<MODULE>.<NNN>`, résultats de validation |
 | `ADSF.Configuration` | Paramètres globaux, profils clients (fiche de mission), dérogations, conventions de nommage, validation par schéma |
 | `ADSF.Core` | Sessions de mission et contrôles avant opération, résolution des identités par SID, machine d'exécution, intégrité du framework, modèle de plan, purge des données de mission |
-| `ADSF.Collect` | Instantané de l'annuaire en lecture seule : forêt, domaine, DC, approbations, PSO, OU, comptes, groupes, gMSA, GPO, sites, ACL des objets sensibles |
+| `ADSF.Discovery` | Topologie : forêt, domaine, DC et leur version de Windows Server, niveaux fonctionnels, FSMO, sites, approbations, schéma |
+| `ADSF.Inventory` | Snapshot : objets, ACL des objets sensibles, GPO et SYSVOL, un fichier NDJSON par collection, manifeste haché, contrôle et relecture |
 
-Aucun de ces quatre modules n'écrit dans l'annuaire : leurs accès AD sont en lecture seule, et
+Aucun de ces cinq modules n'écrit dans l'annuaire : leurs accès AD sont en lecture seule, et
 un test statique le vérifie à chaque build.
 
 ## Prérequis
@@ -96,53 +97,70 @@ avertissement est affiché et journalisé.
 `Exit-ADSFMission` ferme le journal, archive la session en `<RunId>.zip` avec son empreinte
 SHA-256 et, avec `-RemoveOutput`, supprime le dossier de session en clair.
 
-### 4. Instantané de l'annuaire
+### 4. Topologie et snapshot
 
 ```powershell
-$snapshot = Invoke-ADSFCollection
-$snapshot | Format-List SnapshotId, Status, LineCount, Sha256
-$snapshot.Collectors | Format-Table Name, Status, RecordCount, DurationMs
-Test-ADSFSnapshotIntegrity -LogPath $context.LogPath
+Get-ADSFTopology | Select-Object -ExpandProperty Parts
+Test-ADSFTopologyLevel | Select-Object Status, Errors, Warnings
+
+$snapshot = New-ADSFSnapshot
+$snapshot.Collections | Format-Table Name, Status, RecordCount, Cause
+Test-ADSFSnapshot -LogPath $context.LogPath
 ```
 
-`Invoke-ADSFCollection` lance les treize collecteurs listés par `Get-ADSFCollector`, dans
-une session ouverte, et écrit dans le dossier de session :
+`Test-ADSFTopologyLevel` signale les DC antérieurs à Windows Server 2016 et les niveaux
+fonctionnels inférieurs à 2016, qui interdiront les modes d'écriture (`ADSF.DISC.002`,
+`ADSF.DISC.003`), ainsi que les DC 2016, hors support le 12 janvier 2027.
+
+`New-ADSFSnapshot` lance les douze collections listées par `Get-ADSFCollection` et écrit
+`<RunId>\Snapshot\<SnapshotId>\` :
 
 | Fichier | Contenu |
 |---|---|
-| `snapshot.ndjson` | Un enregistrement JSON par ligne : `{"Type":"User","Id":"<objectGUID>","Data":{...}}` |
-| `snapshot.json` | Manifeste : identifiant `SNP-...`, client, mission, DC, périmètre, état de chaque collecteur, comptes par type, nombre de lignes, SHA-256 des données |
+| `<collection>.ndjson` | Un enregistrement par ligne : `{"Type":"User","Id":"<objectGUID>","Forest":"...","Domain":"...","Data":{...}}`, lignes triées par type puis par Id |
+| `manifest.json` | Version de schéma, identifiant `SNP-...`, client, mission, forêt, domaine, DC, compte, profil, périmètre ; pour chaque collection : fichier, statut, cause, nombre d'objets, SHA-256 |
 
-La fin de collecte est consignée dans le journal chaîné avec l'empreinte des données.
-`Test-ADSFSnapshotIntegrity -LogPath` confronte le manifeste au journal : un instantané
-réécrit avec son manifeste est détecté. `Get-ADSFSnapshot` vérifie l'empreinte avant de
-relire les enregistrements :
+Collections : `topology`, `trusts`, `passwordpolicies`, `ous`, `users`, `computers`, `groups`,
+`serviceaccounts`, `gpos`, `gpolinks`, `sysvol`, `acls`. Les lignes triées rendent la collecte
+reproductible : deux snapshots d'un annuaire inchangé ont les mêmes empreintes, aux attributs
+volatils près (`lastLogonTimestamp`, `whenChanged`).
+
+La fin de collecte est consignée dans le journal chaîné avec l'empreinte du manifeste.
+`Test-ADSFSnapshot -LogPath` confronte les deux : un snapshot réécrit avec son manifeste est
+détecté. `Test-ADSFSnapshot` contrôle aussi chaque ligne contre le schéma
+`Modules\ADSF.Configuration\Schemas\SnapshotRecord.schema.psd1`. `Import-ADSFSnapshot` vérifie
+tout cela avant de relire :
 
 ```powershell
-Get-ADSFSnapshot -Type User | Where-Object { $_.Data.UacFlags -contains 'DONT_REQ_PREAUTH' }
-Get-ADSFSnapshot -Type Group | Where-Object { $_.Data.WellKnown -eq 'D-512' }
+Import-ADSFSnapshot -Collection users | Where-Object { $_.Data.UacFlags -contains 'DONT_REQ_PREAUTH' }
+Import-ADSFSnapshot -Collection groups | Where-Object { $_.Data.WellKnown -eq 'D-512' }
+Import-ADSFSnapshot -Collection sysvol | Where-Object { $_.Data.Preferences.HasCpassword -contains $true }
 ```
 
 Ce que la collecte lit, et ce qu'elle ne lit pas :
 
-- Les identités privilégiées sont reconnues par SID (`D-512`, `F-519`, `B-544`...), jamais par
-  leur nom, qui dépend de la langue du DC.
-- Si la fiche de mission limite `Mission.Scope.OUs`, les OU, comptes, groupes et ACL d'OU sont
-  lus sous ces OU seulement. Les objets de niveau domaine et forêt, l'OU des contrôleurs de
-  domaine et les identités bien connues sont toujours lus : ils forment le Tier 0.
+- Les identités privilégiées sont reconnues par SID (`D-512`, `F-519`, `B-544`, `B-554`...),
+  jamais par leur nom, qui dépend de la langue du DC.
+- Si la fiche de mission limite `Mission.Scope.OUs`, les OU, comptes, groupes, liens de GPO et
+  ACL d'OU sont lus sous ces OU. Le domaine, la forêt, l'OU des contrôleurs de domaine et les
+  identités bien connues sont toujours lus : ils forment le Tier 0.
 - Aucun attribut de secret n'est demandé : ni mot de passe, ni mot de passe LAPS ou gMSA, ni
   clé BitLocker, ni secret d'approbation. LAPS est mesuré par sa date d'expiration. Un test
   statique interdit ces attributs dans le code.
-- Pas de description, de téléphone ni d'adresse : seules les données d'identification utiles
-  à l'analyse sont gardées.
+- Pas de description, de téléphone ni d'adresse.
 - Les ACL sont lues en SDDL (propriétaire et DACL). La SACL n'est pas lue.
-- Pour les GPO, seule la partie annuaire est lue ; le contenu SYSVOL viendra plus tard.
+- SYSVOL : `GPT.INI`, sections utiles de `GptTmpl.inf`, fichiers de préférences (le
+  `cpassword` est signalé, jamais copié), commandes des scripts (sans leurs paramètres), GPT
+  orphelins. `Registry.pol` et le magasin ADMX ne sont pas lus. Le partage est lu avec
+  l'identité du processus : hors domaine, ouvrez PowerShell avec `runas /netonly`.
+- Un groupe de plus de 5 000 membres est relu par le lien inverse `memberOf`
+  (`MembersSource`).
 - Un attribut absent du schéma (LAPS hérité, Key Credential, RBCD) n'est pas demandé et vaut
-  `null` dans l'instantané.
-- Un collecteur en échec (droits, conteneur absent) produit l'erreur non bloquante
-  `ADSF.COL.002`. Les autres continuent et l'instantané passe au statut `Partial`.
+  `null`.
+- Statut d'une collection : `Collected`, `Partial` (lue en partie, cause indiquée),
+  `NotEvaluated` (illisible, cause indiquée, erreur non bloquante `ADSF.INV.001`) ou `Skipped`.
 - Un compte sans privilège ne lit pas tout : les PSO et certains attributs restent invisibles
-  sans délégation. Le nombre d'enregistrements par collecteur figure dans le manifeste.
+  sans délégation. Le nombre d'objets par collection figure dans le manifeste.
 
 ## Profils d'exécution
 
@@ -164,7 +182,8 @@ vérifiée (catalogue ou manifeste), sauf si `Security.RequireIntegrityForWrite`
 ```
 <OutputRoot>\<Client>\<Mission>\
     mission.json                  dates, durée de conservation, empreinte du profil
-    <RunId>\                      dossier de session : journal, plans, snapshot.ndjson et snapshot.json
+    <RunId>\                      dossier de session : journal, plans
+        Snapshot\<SnapshotId>\     un fichier NDJSON par collection et manifest.json
     <RunId>.zip, <RunId>.zip.sha256
 <OutputRoot>\purges.jsonl         registre des purges
 ```
@@ -234,11 +253,14 @@ ADSecFramework.psd1 / .psm1      méta-module (charge les modules dans l'ordre d
 Modules\ADSF.Logging\            journal, erreurs, résultats de validation
 Modules\ADSF.Configuration\      paramètres, profils, schémas (Schemas\), valeurs par défaut (Data\)
 Modules\ADSF.Core\               sessions, contrôles, identités, intégrité, plans, purge
-Modules\ADSF.Collect\            collecteurs, instantané, contrôle d'intégrité de l'instantané
+Modules\ADSF.Discovery\          topologie ; Private\ValueConversion.ps1 est partagé avec Inventory
+Modules\ADSF.Inventory\          collections, SYSVOL, écriture, contrôle et relecture du snapshot
 Config\                          exemples de paramètres, de profil et de dérogations
 Build\                           script de build et paramètres PSScriptAnalyzer
 Tests\Static\                    encodage, compatibilité 5.1, alias, lecture seule, manifestes, aide, qualité
-Tests\Unit\                      tests unitaires des quatre modules (annuaire simulé)
+Tests\Unit\                      tests unitaires des cinq modules
+Tests\Helpers\                   fonctions de test, annuaire et SYSVOL simulés
+Tests\Fixtures\Snapshots\        snapshot de test pour les règles du lot 2
 ```
 
 Les codes d'erreur et leurs messages sont dans `Modules\ADSF.Logging\Data\ErrorCodes.psd1`.

@@ -15,7 +15,7 @@
     PrivateData          = @{
         PSData = @{
             Tags         = @('ActiveDirectory', 'Security', 'Tiering', 'Audit', 'ANSSI')
-            ReleaseNotes = 'Lot 1 - collecte en lecture seule : ADSF.Collect (instantané de l''annuaire). Lot 0 - fondations : ADSF.Logging, ADSF.Configuration, ADSF.Core.'
+            ReleaseNotes = 'Lot 1 - connaissance : ADSF.Discovery (topologie) et ADSF.Inventory (snapshot de l''annuaire et du SYSVOL). Lot 0 - fondations : ADSF.Logging, ADSF.Configuration, ADSF.Core.'
         }
     }
 }

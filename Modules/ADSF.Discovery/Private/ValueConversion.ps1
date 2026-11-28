@@ -1,5 +1,77 @@
-﻿# Fonctions utilitaires internes d'ADSF.Collect : conversion des valeurs de l'annuaire en
-# valeurs JSON stables, identiques sous Windows PowerShell 5.1 et PowerShell 7.
+﻿# Conversions partagées par ADSF.Discovery et ADSF.Inventory (ADSF.Inventory charge ce fichier
+# depuis ADSF.Discovery) : valeurs de l'annuaire converties en valeurs JSON stables, identiques
+# sous Windows PowerShell 5.1 et PowerShell 7, et tables de décodage des indicateurs.
+
+# userAccountControl ([MS-ADTS] 2.2.16). Noms techniques, non traduits.
+$script:UacFlags = [ordered]@{
+    SCRIPT                         = 0x1
+    ACCOUNTDISABLE                 = 0x2
+    HOMEDIR_REQUIRED               = 0x8
+    LOCKOUT                        = 0x10
+    PASSWD_NOTREQD                 = 0x20
+    PASSWD_CANT_CHANGE             = 0x40
+    ENCRYPTED_TEXT_PWD_ALLOWED     = 0x80
+    TEMP_DUPLICATE_ACCOUNT         = 0x100
+    NORMAL_ACCOUNT                 = 0x200
+    INTERDOMAIN_TRUST_ACCOUNT      = 0x800
+    WORKSTATION_TRUST_ACCOUNT      = 0x1000
+    SERVER_TRUST_ACCOUNT           = 0x2000
+    DONT_EXPIRE_PASSWORD           = 0x10000
+    MNS_LOGON_ACCOUNT              = 0x20000
+    SMARTCARD_REQUIRED             = 0x40000
+    TRUSTED_FOR_DELEGATION         = 0x80000
+    NOT_DELEGATED                  = 0x100000
+    USE_DES_KEY_ONLY               = 0x200000
+    DONT_REQ_PREAUTH               = 0x400000
+    PASSWORD_EXPIRED               = 0x800000
+    TRUSTED_TO_AUTH_FOR_DELEGATION = 0x1000000
+    PARTIAL_SECRETS_ACCOUNT        = 0x4000000
+}
+
+# msDS-SupportedEncryptionTypes ([MS-KILE] 2.2.7).
+$script:EncryptionTypeFlags = [ordered]@{
+    'DES-CBC-CRC'                = 0x1
+    'DES-CBC-MD5'                = 0x2
+    'RC4-HMAC'                   = 0x4
+    'AES128-CTS-HMAC-SHA1-96'    = 0x8
+    'AES256-CTS-HMAC-SHA1-96'    = 0x10
+    'AES256-CTS-HMAC-SHA1-96-SK' = 0x20
+}
+
+# trustAttributes ([MS-ADTS] 6.1.6.7.9).
+$script:TrustAttributeFlags = [ordered]@{
+    NON_TRANSITIVE                           = 0x1
+    UPLEVEL_ONLY                             = 0x2
+    QUARANTINED_DOMAIN                       = 0x4
+    FOREST_TRANSITIVE                        = 0x8
+    CROSS_ORGANIZATION                       = 0x10
+    WITHIN_FOREST                            = 0x20
+    TREAT_AS_EXTERNAL                        = 0x40
+    USES_RC4_ENCRYPTION                      = 0x80
+    CROSS_ORGANIZATION_NO_TGT_DELEGATION     = 0x200
+    PIM_TRUST                                = 0x400
+    CROSS_ORGANIZATION_ENABLE_TGT_DELEGATION = 0x800
+}
+$script:TrustDirections = @{ 0 = 'Disabled'; 1 = 'Inbound'; 2 = 'Outbound'; 3 = 'Bidirectional' }
+$script:TrustTypes = @{ 1 = 'Downlevel'; 2 = 'Uplevel'; 3 = 'Mit'; 4 = 'Dce' }
+$script:GpoStatuses = @{ 0 = 'AllSettingsEnabled'; 1 = 'UserSettingsDisabled'; 2 = 'ComputerSettingsDisabled'; 3 = 'AllSettingsDisabled' }
+
+function Get-ADSFSortedList {
+    <#
+    .SYNOPSIS
+        Trie des chaînes par ordre ordinal (indépendant de la culture), pour des fichiers reproductibles.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [AllowNull()]
+        [object[]]$InputObject
+    )
+
+    $items = [string[]]@($InputObject | Where-Object -FilterScript { $null -ne $_ } | ForEach-Object -Process { [string]$_ })
+    [System.Array]::Sort($items, [System.StringComparer]::Ordinal)
+    return $items
+}
 
 function Get-ADSFUtcTimestamp {
     <#
@@ -13,55 +85,6 @@ function Get-ADSFUtcTimestamp {
     )
 
     return $Date.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [System.Globalization.CultureInfo]::InvariantCulture)
-}
-
-function Get-ADSFFileSha256 {
-    <#
-    .SYNOPSIS
-        Empreinte SHA-256 (hexadécimal minuscule) d'un fichier.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param(
-        [Parameter(Mandatory)]
-        [string]$Path
-    )
-
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
-}
-
-function New-ADSFSnapshotId {
-    <#
-    .SYNOPSIS
-        Identifiant d'instantané : SNP-aaaaMMjj-HHmmss-xxxx (UTC, 4 caractères hexadécimaux aléatoires).
-    #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Construit une chaîne en mémoire.')]
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-
-    $stamp = [datetime]::UtcNow.ToString('yyyyMMdd-HHmmss', [System.Globalization.CultureInfo]::InvariantCulture)
-    $random = [guid]::NewGuid().ToString('N').Substring(0, 4)
-    return 'SNP-{0}-{1}' -f $stamp, $random
-}
-
-function Write-ADSFCollectJsonFile {
-    <#
-    .SYNOPSIS
-        Écrit un objet en JSON indenté (UTF-8 sans BOM).
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$Path,
-
-        [Parameter(Mandatory)]
-        [AllowNull()]
-        [object]$InputObject
-    )
-
-    $json = ConvertTo-Json -InputObject $InputObject -Depth 8
-    [System.IO.File]::WriteAllText($Path, $json, $script:Utf8NoBom)
 }
 
 function Get-ADSFRawValue {
@@ -486,7 +509,7 @@ function ConvertFrom-ADSFGpLink {
 function New-ADSFSnapshotRecord {
     <#
     .SYNOPSIS
-        Construit un enregistrement d'instantané : Type, Id et données.
+        Construit un enregistrement de snapshot : Type, Id, forêt, domaine et données.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Construit un objet en mémoire.')]
     [CmdletBinding()]
@@ -500,46 +523,23 @@ function New-ADSFSnapshotRecord {
         [string]$Id,
 
         [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Forest,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Domain,
+
+        [Parameter(Mandatory)]
         [System.Collections.IDictionary]$Data
     )
 
     return [ordered]@{
-        Type = $Type
-        Id   = $Id
-        Data = $Data
-    }
-}
-
-function New-ADSFGpoLinkRecord {
-    <#
-    .SYNOPSIS
-        Enregistrements GpoLink des liens de GPO d'un conteneur.
-    #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Construit des objets en mémoire.')]
-    [CmdletBinding()]
-    [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)]
-        [string]$ContainerDistinguishedName,
-
-        [Parameter(Mandatory)]
-        [ValidateSet('Domain', 'OrganizationalUnit', 'Site')]
-        [string]$ContainerType,
-
-        [AllowNull()]
-        [string]$GpLink
-    )
-
-    foreach ($link in ConvertFrom-ADSFGpLink -GpLink $GpLink) {
-        New-ADSFSnapshotRecord -Type 'GpoLink' -Id ('{0}@{1}' -f $link.GpoGuid, $ContainerDistinguishedName) -Data ([ordered]@{
-                ContainerDistinguishedName = $ContainerDistinguishedName
-                ContainerType              = $ContainerType
-                GpoGuid                    = $link.GpoGuid
-                GpoDistinguishedName       = $link.GpoDistinguishedName
-                Enabled                    = $link.Enabled
-                Enforced                   = $link.Enforced
-                LinkOrder                  = $link.LinkOrder
-            })
+        Type   = $Type
+        Id     = $Id
+        Forest = $Forest
+        Domain = $Domain
+        Data   = $Data
     }
 }
 
@@ -571,7 +571,7 @@ function Get-ADSFWellKnownSidMap {
     foreach ($rid in @(498, 518, 519, 527)) {
         $map[('{0}-{1}' -f $ForestRootDomainSid, $rid)] = 'F-{0}' -f $rid
     }
-    foreach ($rid in @(544, 548, 549, 550, 551, 552)) {
+    foreach ($rid in @(544, 548, 549, 550, 551, 552, 554)) {
         $map[('S-1-5-32-{0}' -f $rid)] = 'B-{0}' -f $rid
     }
     return $map
@@ -596,68 +596,6 @@ function Get-ADSFWellKnownKey {
         return $null
     }
     return [string]$Map[$Sid]
-}
-
-function Resolve-ADSFSnapshotManifestPath {
-    <#
-    .SYNOPSIS
-        Chemin du manifeste d'instantané : dossier de session, snapshot.json ou snapshot.ndjson.
-    .DESCRIPTION
-        Sans chemin, prend le dossier de la session de mission ouverte. Renvoie $null si aucun
-        chemin n'est donné ni aucune session ouverte.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param(
-        [string]$Path
-    )
-
-    if ([string]::IsNullOrEmpty($Path)) {
-        $context = Get-ADSFContext -ErrorAction SilentlyContinue
-        if ($null -eq $context -or [string]::IsNullOrEmpty([string]$context.OutputPath)) {
-            return $null
-        }
-        $Path = [string]$context.OutputPath
-    }
-    $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
-    if (Test-Path -LiteralPath $fullPath -PathType Container) {
-        return (Join-Path -Path $fullPath -ChildPath $script:ManifestFileName)
-    }
-    if ($fullPath.EndsWith('.ndjson', [System.StringComparison]::OrdinalIgnoreCase)) {
-        return (Join-Path -Path (Split-Path -Path $fullPath -Parent) -ChildPath $script:ManifestFileName)
-    }
-    return $fullPath
-}
-
-function Read-ADSFSnapshotManifest {
-    <#
-    .SYNOPSIS
-        Lit un manifeste d'instantané ; lève ADSF.COL.004 s'il manque, ADSF.COL.006 s'il est illisible.
-    #>
-    [CmdletBinding()]
-    [OutputType([pscustomobject])]
-    param(
-        [Parameter(Mandatory)]
-        [string]$Path
-    )
-
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        $record = New-ADSFErrorRecord -Code 'ADSF.COL.004' -MessageData @($Path) -TargetObject $Path
-        $PSCmdlet.ThrowTerminatingError($record)
-    }
-    try {
-        $manifest = Restore-ADSFSnapshotText -InputObject ([System.IO.File]::ReadAllText($Path, $script:Utf8NoBom) | ConvertFrom-Json -ErrorAction Stop)
-        foreach ($required in @('FormatVersion', 'SnapshotId', 'DataFile', 'LineCount', 'Sha256', 'RecordCounts')) {
-            if ($null -eq $manifest.PSObject.Properties[$required]) {
-                throw ($required)
-            }
-        }
-    }
-    catch {
-        $record = New-ADSFErrorRecord -Code 'ADSF.COL.006' -MessageData @($Path, $_.Exception.Message) -TargetObject $Path -Exception $_.Exception
-        $PSCmdlet.ThrowTerminatingError($record)
-    }
-    return $manifest
 }
 
 function Restore-ADSFSnapshotText {

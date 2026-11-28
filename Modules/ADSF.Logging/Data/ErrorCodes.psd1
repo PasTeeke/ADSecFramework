@@ -50,11 +50,16 @@
     'ADSF.CORE.051' = @{ Category = 'ObjectNotFound'; Message = 'Données de mission introuvables : ''{0}''.' }
     'ADSF.CORE.052' = @{ Category = 'ResourceBusy'; Message = 'Impossible de purger ''{0}'' : une session de mission y est ouverte.' }
 
-    # --- ADSF.Collect : collecte et instantanés -------------------------------
-    'ADSF.COL.001'  = @{ Category = 'ConnectionError'; Message = 'Lecture de l''annuaire impossible sur ''{0}'' : {1}' }
-    'ADSF.COL.002'  = @{ Category = 'ReadError'; Message = 'Échec du collecteur {0} : {1}' }
-    'ADSF.COL.003'  = @{ Category = 'ResourceExists'; Message = 'Un instantané existe déjà dans la session : ''{0}''. Utilisez -Force pour le remplacer.' }
-    'ADSF.COL.004'  = @{ Category = 'ObjectNotFound'; Message = 'Instantané introuvable : ''{0}''.' }
-    'ADSF.COL.005'  = @{ Category = 'SecurityError'; Message = 'Instantané altéré ''{0}'' : {1}' }
-    'ADSF.COL.006'  = @{ Category = 'InvalidData'; Message = 'Manifeste d''instantané illisible ''{0}'' : {1}' }
+    # --- ADSF.Discovery : topologie ------------------------------------------
+    'ADSF.DISC.001' = @{ Category = 'ConnectionError'; Message = 'Lecture de la topologie impossible sur ''{0}'' : {1}' }
+    'ADSF.DISC.002' = @{ Category = 'NotImplemented'; Message = 'Le contrôleur de domaine {0} fonctionne sous Windows Server {1} : les modes d''écriture exigent 2016 ou ultérieur.' }
+    'ADSF.DISC.003' = @{ Category = 'NotImplemented'; Message = 'Niveau fonctionnel {0} ({1}) inférieur à 2016 : les modes d''écriture sont refusés.' }
+    'ADSF.DISC.004' = @{ Category = 'NotSpecified'; Message = 'Le contrôleur de domaine {0} fonctionne sous Windows Server 2016, hors support à partir du 12 janvier 2027.' }
+    'ADSF.DISC.005' = @{ Category = 'InvalidData'; Message = 'Version de Windows du contrôleur de domaine {0} non reconnue (''{1}'').' }
+
+    # --- ADSF.Inventory : collecte et snapshots -------------------------------
+    'ADSF.INV.001'  = @{ Category = 'ReadError'; Message = 'Collection {0} non évaluée : {1}' }
+    'ADSF.INV.002'  = @{ Category = 'ObjectNotFound'; Message = 'Snapshot introuvable : {0}.' }
+    'ADSF.INV.003'  = @{ Category = 'SecurityError'; Message = 'Snapshot altéré ou non conforme ''{0}'' : {1}' }
+    'ADSF.INV.004'  = @{ Category = 'InvalidData'; Message = 'Manifeste de snapshot illisible ''{0}'' : {1}' }
 }

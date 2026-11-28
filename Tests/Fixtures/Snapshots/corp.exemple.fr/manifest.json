@@ -1,0 +1,167 @@
+{
+  "SchemaVersion": "1.0",
+  "SnapshotId": "SNP-20261128-145728-4353",
+  "RunId": "RUN-20261128-145728-597d",
+  "Client": "ClientA",
+  "Mission": "M-2026-014",
+  "Forest": "corp.exemple.fr",
+  "Domain": "corp.exemple.fr",
+  "DomainSid": "S-1-5-21-1004336348-1177238915-682003330",
+  "Server": "dc01.corp.exemple.fr",
+  "Account": "audit",
+  "ExecutionProfile": "Standard",
+  "ScopeOUs": [],
+  "FrameworkVersion": "0.2.0",
+  "StartedAt": "2026-11-28T14:57:28.875Z",
+  "CompletedAt": "2026-11-28T14:57:30.058Z",
+  "Status": "Complete",
+  "Collections": [
+    {
+      "Name": "topology",
+      "File": "topology.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 4,
+      "RecordTypes": {
+        "Domain": 1,
+        "DomainController": 1,
+        "Forest": 1,
+        "Site": 1
+      },
+      "DurationMs": 35,
+      "Sha256": "75f9765a9c34beb55896825cca78f9781bf7fa80c9bfc573684932990507643b"
+    },
+    {
+      "Name": "trusts",
+      "File": "trusts.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 1,
+      "RecordTypes": {
+        "Trust": 1
+      },
+      "DurationMs": 4,
+      "Sha256": "d1a6aafdc8ab058b4d1a5dc6ddb7678bf92c18591b856c20bdb0a6c9398d38ff"
+    },
+    {
+      "Name": "passwordpolicies",
+      "File": "passwordpolicies.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 2,
+      "RecordTypes": {
+        "PasswordPolicy": 2
+      },
+      "DurationMs": 33,
+      "Sha256": "d80317ab6289009f1cce2e03f4836468fb60cf0df9fb2d013ed8c183bbcd95ff"
+    },
+    {
+      "Name": "ous",
+      "File": "ous.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 4,
+      "RecordTypes": {
+        "OrganizationalUnit": 4
+      },
+      "DurationMs": 35,
+      "Sha256": "6bef358c54730ce6ef51c4fa56871fc4417b9cb49571968e249d1add5574f17c"
+    },
+    {
+      "Name": "users",
+      "File": "users.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 4,
+      "RecordTypes": {
+        "User": 4
+      },
+      "DurationMs": 58,
+      "Sha256": "16f12c01ae19be472bdbe13ac4823abe40e4dd0ebe17edb2854d1db5344539d1"
+    },
+    {
+      "Name": "computers",
+      "File": "computers.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 3,
+      "RecordTypes": {
+        "Computer": 3
+      },
+      "DurationMs": 209,
+      "Sha256": "d8c007cbb8f575397fa5b6e174bde7afff617fad2b92076725867322524c0a32"
+    },
+    {
+      "Name": "groups",
+      "File": "groups.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 4,
+      "RecordTypes": {
+        "Group": 4
+      },
+      "DurationMs": 24,
+      "Sha256": "1655b70c54df0d8ff8af7d296bc6c528652c039c4164ac3dcf20e0aab2b782f1"
+    },
+    {
+      "Name": "serviceaccounts",
+      "File": "serviceaccounts.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 1,
+      "RecordTypes": {
+        "ServiceAccount": 1
+      },
+      "DurationMs": 27,
+      "Sha256": "02ca9492221bab466aabcad2f4076d8e25fc6a7c1a21e1a28b0aec434179dd33"
+    },
+    {
+      "Name": "gpos",
+      "File": "gpos.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 3,
+      "RecordTypes": {
+        "GroupPolicy": 3
+      },
+      "DurationMs": 18,
+      "Sha256": "2d24005ccedb3b2bd290ccffd70cbc9e1598d769b71a168151bea4ef479ee321"
+    },
+    {
+      "Name": "gpolinks",
+      "File": "gpolinks.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 4,
+      "RecordTypes": {
+        "GpoLink": 4
+      },
+      "DurationMs": 30,
+      "Sha256": "5053ad1235ab323d8ec327d5b207a488de415717d0c2380344d19b1a3808986c"
+    },
+    {
+      "Name": "sysvol",
+      "File": "sysvol.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 4,
+      "RecordTypes": {
+        "SysvolPolicy": 4
+      },
+      "DurationMs": 155,
+      "Sha256": "a3e0cd0dd883ebafbb5c8494e87946e9ad556f34c214cf4ca421dfde09daed91"
+    },
+    {
+      "Name": "acls",
+      "File": "acls.ndjson",
+      "Status": "Collected",
+      "Cause": null,
+      "RecordCount": 15,
+      "RecordTypes": {
+        "Acl": 15
+      },
+      "DurationMs": 123,
+      "Sha256": "5d58adbed4c314f6941ce1eea04d87b480b6d473568445cf0b5e1381eadb459a"
+    }
+  ]
+}

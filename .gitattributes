@@ -1,0 +1,2 @@
+# Les snapshots de test sont vérifiés par empreinte SHA-256 : aucune conversion de fin de ligne.
+Tests/Fixtures/** -text

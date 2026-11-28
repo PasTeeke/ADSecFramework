@@ -8,11 +8,12 @@
         d'autorisation (avertissement).
         Exceptions : dérogation au-delà de 12 mois (erreur), dérogation expirée ou en double
         (avertissement).
+        SnapshotRecord : champs de Data contrôlés selon le type de l'enregistrement.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
-        [ValidateSet('Settings', 'ClientProfile', 'TierModel', 'Exceptions')]
+        [ValidateSet('Settings', 'ClientProfile', 'TierModel', 'Exceptions', 'SnapshotManifest', 'SnapshotRecord')]
         [string]$Kind,
 
         [Parameter(Mandatory)]
@@ -114,6 +115,14 @@
                     $seen[$key] = $true
                 }
                 $index++
+            }
+        }
+        'SnapshotRecord' {
+            # Champs de Data propres au type d'enregistrement (section Types du schéma).
+            $types = (Get-ADSFSchema -Kind 'SnapshotRecord')['Types']
+            $type = [string]$Data['Type']
+            if ($types.ContainsKey($type) -and $Data['Data'] -is [System.Collections.IDictionary]) {
+                Test-ADSFSchemaNode -Value $Data['Data'] -Schema $types[$type] -Path 'Data' -Issues $Errors
             }
         }
         default {

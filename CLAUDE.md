@@ -8,10 +8,9 @@ toute décision de conception. Chaque lot commence par une note de conception va
 Le cahier des charges d'origine reste à verser dans `docs/`.
 
 ## Flux en 5 étapes (cible)
-À la version 0.2.0 (lots 0 et 1), seuls ADSF.Logging, ADSF.Configuration, ADSF.Core et
-ADSF.Collect sont livrés. L'étape 1 dispose de la collecte (`Invoke-ADSFCollection`, instantané
-de l'annuaire) ; `Invoke-ADSFAudit` et les fonctions des étapes 2 à 5 restent à écrire.
-Voir RECAP.md.
+À la version 0.2.0 (lots 0 et 1), seuls ADSF.Logging, ADSF.Configuration, ADSF.Core,
+ADSF.Discovery et ADSF.Inventory sont livrés. L'étape 1 dispose du snapshot (`New-ADSFSnapshot`) ;
+`Invoke-ADSFAudit` (lot 2) et les fonctions des étapes 2 à 5 restent à écrire. Voir RECAP.md.
 
 1. Audit et découverte : `Invoke-ADSFAudit` (instantané et rapport d'état initial).
 2. Préparation : `New-ADSFTierPlan -Stage Preparation` (OU, groupes vides, GPO avec liens désactivés).

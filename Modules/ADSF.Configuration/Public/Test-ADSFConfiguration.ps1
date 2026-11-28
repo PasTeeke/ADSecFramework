@@ -13,7 +13,8 @@
     .PARAMETER Data
         Table déjà chargée à valider, à la place d'un fichier.
     .PARAMETER Kind
-        Type de fichier : Settings, ClientProfile, TierModel ou Exceptions.
+        Type de fichier : Settings, ClientProfile, TierModel, Exceptions, SnapshotManifest
+        (manifeste d'un snapshot) ou SnapshotRecord (une ligne d'un fichier de snapshot).
     .EXAMPLE
         Test-ADSFConfiguration -Path .\Config\Profiles\Exemple.psd1 -Kind ClientProfile
     .EXAMPLE
@@ -32,7 +33,7 @@
         [System.Collections.IDictionary]$Data,
 
         [Parameter(Mandatory)]
-        [ValidateSet('Settings', 'ClientProfile', 'TierModel', 'Exceptions')]
+        [ValidateSet('Settings', 'ClientProfile', 'TierModel', 'Exceptions', 'SnapshotManifest', 'SnapshotRecord')]
         [string]$Kind
     )
 

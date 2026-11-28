@@ -1,10 +1,141 @@
-﻿# Collecteurs d'ADSF.Collect. Chaque collecteur reçoit l'état de la collecte (contextes de
-# nommage, bases de recherche du périmètre, table des SID bien connus, attributs facultatifs
-# présents dans le schéma) et renvoie des enregistrements Type / Id / Data.
+﻿# Collections d'ADSF.Inventory. Chaque collection reçoit l'état de la collecte (topologie lue par
+# ADSF.Discovery, bases de recherche du périmètre, table des SID bien connus, attributs facultatifs
+# du schéma) et renvoie des enregistrements Type / Id / Forest / Domain / Data. Une collection lue
+# en partie renseigne $State.Partial avec la cause.
 # Minimisation : aucun attribut de secret (mots de passe, LAPS, gMSA, BitLocker) ni de données
 # personnelles hors identification (description, téléphone, adresse) n'est demandé.
 
-function Get-ADSFCollectSearchBase {
+function New-ADSFInventoryRecord {
+    <#
+    .SYNOPSIS
+        Enregistrement de snapshot portant la forêt et le domaine de la collecte.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Construit un objet en mémoire.')]
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)]
+        [hashtable]$State,
+
+        [Parameter(Mandatory)]
+        [string]$Type,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Id,
+
+        [Parameter(Mandatory)]
+        [System.Collections.IDictionary]$Data
+    )
+
+    return (New-ADSFSnapshotRecord -Type $Type -Id $Id -Forest $State.Forest -Domain $State.Domain -Data $Data)
+}
+
+function ConvertTo-ADSFLdapFilterValue {
+    <#
+    .SYNOPSIS
+        Échappe une valeur pour un filtre LDAP (RFC 4515).
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Value
+    )
+
+    return $Value.Replace('\', '\5c').Replace('*', '\2a').Replace('(', '\28').Replace(')', '\29').Replace([string][char]0, '\00')
+}
+
+function Get-ADSFTopologyCollectionRecord {
+    <#
+    .SYNOPSIS
+        Collection topology : forêt, domaine, DC et sites, repris de Get-ADSFTopology.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)]
+        [hashtable]$State
+    )
+
+    $missing = @($State.Topology.Parts | Where-Object -FilterScript { $_.Status -ne 'Collected' -and $_.Name -ne 'Trusts' })
+    if ($missing.Count -gt 0) {
+        $State.Partial = (@($missing | ForEach-Object -Process { '{0} : {1}' -f $_.Name, $_.Cause }) -join ' ; ')
+    }
+    return @($State.Topology.Records)
+}
+
+function Get-ADSFTrustCollectionRecord {
+    <#
+    .SYNOPSIS
+        Collection trusts : approbations, reprises de Get-ADSFTopology.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)]
+        [hashtable]$State
+    )
+
+    $part = @($State.Topology.Parts | Where-Object -FilterScript { $_.Name -eq 'Trusts' })
+    if ($part.Count -gt 0 -and $part[0].Status -ne 'Collected') {
+        throw ([string]$part[0].Cause)
+    }
+    return @($State.Topology.Trusts)
+}
+
+function Get-ADSFGpoLinkCollectionRecord {
+    <#
+    .SYNOPSIS
+        Collection gpolinks : liens de GPO de la racine du domaine, des OU du périmètre et des sites.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)]
+        [hashtable]$State
+    )
+
+    $containers = [System.Collections.Generic.List[object]]::new()
+    foreach ($link in @($State.Topology.GpLinks)) {
+        $containers.Add($link)
+    }
+    foreach ($unit in Get-ADSFInventoryScopedObject -State $State -LDAPFilter '(&(objectClass=organizationalUnit)(gPLink=*))' -Properties @('objectGUID', 'gPLink')) {
+        $containers.Add([pscustomobject]@{
+                ContainerDistinguishedName = [string](Get-ADSFRawValue -InputObject $unit -Name 'DistinguishedName')
+                ContainerType              = 'OrganizationalUnit'
+                GpLink                     = [string](Get-ADSFRawScalar -InputObject $unit -Name 'gPLink')
+            })
+    }
+    if (-not [string]::IsNullOrEmpty($State.DomainControllersContainer)) {
+        $known = @($containers | ForEach-Object -Process { $_.ContainerDistinguishedName })
+        if ($known -notcontains $State.DomainControllersContainer) {
+            foreach ($unit in Get-ADSFInventoryObject -SearchBase $State.DomainControllersContainer -SearchScope Base -LDAPFilter '(objectClass=organizationalUnit)' -Properties @('objectGUID', 'gPLink') -Server $State.Server) {
+                $containers.Add([pscustomobject]@{
+                        ContainerDistinguishedName = $State.DomainControllersContainer
+                        ContainerType              = 'OrganizationalUnit'
+                        GpLink                     = [string](Get-ADSFRawScalar -InputObject $unit -Name 'gPLink')
+                    })
+            }
+        }
+    }
+    foreach ($container in $containers) {
+        foreach ($link in ConvertFrom-ADSFGpLink -GpLink $container.GpLink) {
+            New-ADSFInventoryRecord -State $State -Type 'GpoLink' -Id ('{0}@{1}' -f $link.GpoGuid, $container.ContainerDistinguishedName) -Data ([ordered]@{
+                    ContainerDistinguishedName = $container.ContainerDistinguishedName
+                    ContainerType              = $container.ContainerType
+                    GpoGuid                    = $link.GpoGuid
+                    GpoDistinguishedName       = $link.GpoDistinguishedName
+                    Enabled                    = $link.Enabled
+                    Enforced                   = $link.Enforced
+                    LinkOrder                  = $link.LinkOrder
+                })
+        }
+    }
+}
+
+function Get-ADSFInventorySearchBase {
     <#
     .SYNOPSIS
         Bases de recherche des objets : le domaine, ou les OU du périmètre de la mission.
@@ -22,7 +153,7 @@ function Get-ADSFCollectSearchBase {
     return @($State.DomainDN)
 }
 
-function Get-ADSFCollectScopedObject {
+function Get-ADSFInventoryScopedObject {
     <#
     .SYNOPSIS
         Objets d'un filtre LDAP dans chaque base du périmètre, sans doublon (objectGUID).
@@ -49,7 +180,7 @@ function Get-ADSFCollectScopedObject {
     $seen = @{}
     $objects = [System.Collections.Generic.List[object]]::new()
     $searches = [System.Collections.Generic.List[object]]::new()
-    foreach ($base in Get-ADSFCollectSearchBase -State $State) {
+    foreach ($base in Get-ADSFInventorySearchBase -State $State) {
         $searches.Add(@{ Base = $base; Filter = $LDAPFilter })
     }
     if ($IncludeWellKnown -and @($State.ScopeOUs).Count -gt 0) {
@@ -57,7 +188,7 @@ function Get-ADSFCollectScopedObject {
         $searches.Add(@{ Base = $State.DomainDN; Filter = ('(&{0}(|{1}))' -f $LDAPFilter, $sidFilter) })
     }
     foreach ($search in $searches) {
-        foreach ($item in Get-ADSFCollectObject -SearchBase $search.Base -LDAPFilter $search.Filter -Properties $Properties -Server $State.Server) {
+        foreach ($item in Get-ADSFInventoryObject -SearchBase $search.Base -LDAPFilter $search.Filter -Properties $Properties -Server $State.Server) {
             $guid = [string](ConvertTo-ADSFSnapshotValue -Value (Get-ADSFRawValue -InputObject $item -Name 'objectGUID'))
             if ([string]::IsNullOrEmpty($guid)) {
                 $guid = [string](Get-ADSFRawValue -InputObject $item -Name 'DistinguishedName')
@@ -155,11 +286,11 @@ function Get-ADSFAccountCommonData {
         UacFlags                 = @(ConvertTo-ADSFFlagList -Value $uac -Flags $script:UacFlags)
         AdminCount               = Get-ADSFRawScalar -InputObject $InputObject -Name 'adminCount'
         PrimaryGroupId           = Get-ADSFRawScalar -InputObject $InputObject -Name 'primaryGroupID'
-        ServicePrincipalNames    = @(Get-ADSFRawList -InputObject $InputObject -Name 'servicePrincipalName')
-        AllowedToDelegateTo      = @(Get-ADSFRawList -InputObject $InputObject -Name 'msDS-AllowedToDelegateTo')
+        ServicePrincipalNames    = @(Get-ADSFSortedList -InputObject (Get-ADSFRawList -InputObject $InputObject -Name 'servicePrincipalName'))
+        AllowedToDelegateTo      = @(Get-ADSFSortedList -InputObject (Get-ADSFRawList -InputObject $InputObject -Name 'msDS-AllowedToDelegateTo'))
         SupportedEncryptionTypes = $encryption
         EncryptionTypes          = @(ConvertTo-ADSFFlagList -Value $encryption -Flags $script:EncryptionTypeFlags)
-        SidHistory               = @(Get-ADSFRawSidList -InputObject $InputObject -Name 'sIDHistory')
+        SidHistory               = @(Get-ADSFSortedList -InputObject (Get-ADSFRawSidList -InputObject $InputObject -Name 'sIDHistory'))
         KeyCredentialCount       = Get-ADSFOptionalAttributeValue -State $State -InputObject $InputObject -Name 'msDS-KeyCredentialLink' -As Count
         LastLogonTimestamp       = ConvertFrom-ADSFFileTime -Value (Get-ADSFRawScalar -InputObject $InputObject -Name 'lastLogonTimestamp')
         PasswordLastSet          = ConvertFrom-ADSFFileTime -Value (Get-ADSFRawScalar -InputObject $InputObject -Name 'pwdLastSet')
@@ -168,195 +299,10 @@ function Get-ADSFAccountCommonData {
     }
 }
 
-function Get-ADSFForestRecord {
+function Get-ADSFPasswordPolicyCollectionRecord {
     <#
     .SYNOPSIS
-        Collecteur Forest : forêt, schéma, paramètres du service d'annuaire, fonctionnalités facultatives.
-    #>
-    [CmdletBinding()]
-    [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)]
-        [hashtable]$State
-    )
-
-    $forest = Get-ADSFCollectForest -Server $State.Server
-    $schema = @(Get-ADSFCollectObject -SearchBase $State.SchemaNC -SearchScope Base -LDAPFilter '(objectClass=*)' -Properties @('objectVersion') -Server $State.Server) | Select-Object -First 1
-    $directoryServiceDn = 'CN=Directory Service,CN=Windows NT,CN=Services,{0}' -f $State.ConfigNC
-    $directoryService = @(Get-ADSFCollectObject -SearchBase $directoryServiceDn -SearchScope Base -LDAPFilter '(objectClass=*)' -Properties @('dSHeuristics', 'tombstoneLifetime', 'msDS-DeletedObjectLifetime') -Server $State.Server) | Select-Object -First 1
-    $features = [System.Collections.Generic.List[object]]::new()
-    foreach ($feature in Get-ADSFCollectObject -SearchBase ('CN=Optional Features,{0}' -f $directoryServiceDn) -SearchScope OneLevel -LDAPFilter '(objectClass=msDS-OptionalFeature)' -Properties @('msDS-OptionalFeatureGUID', 'msDS-EnabledFeatureBL') -Server $State.Server) {
-        $enabledIn = @(Get-ADSFRawList -InputObject $feature -Name 'msDS-EnabledFeatureBL')
-        $features.Add([ordered]@{
-                Name        = [string](Get-ADSFRawValue -InputObject $feature -Name 'Name')
-                FeatureGuid = Get-ADSFRawScalar -InputObject $feature -Name 'msDS-OptionalFeatureGUID'
-                Enabled     = ($enabledIn.Count -gt 0)
-                EnabledIn   = $enabledIn
-            })
-    }
-
-    $name = [string](Get-ADSFRawScalar -InputObject $forest -Name 'Name')
-    New-ADSFSnapshotRecord -Type 'Forest' -Id $name -Data ([ordered]@{
-            Name                    = $name
-            RootDomain              = Get-ADSFRawScalar -InputObject $forest -Name 'RootDomain'
-            ForestMode              = Get-ADSFRawScalar -InputObject $forest -Name 'ForestMode'
-            Domains                 = @(Get-ADSFRawList -InputObject $forest -Name 'Domains')
-            Sites                   = @(Get-ADSFRawList -InputObject $forest -Name 'Sites')
-            GlobalCatalogs          = @(Get-ADSFRawList -InputObject $forest -Name 'GlobalCatalogs')
-            SchemaMaster            = Get-ADSFRawScalar -InputObject $forest -Name 'SchemaMaster'
-            DomainNamingMaster      = Get-ADSFRawScalar -InputObject $forest -Name 'DomainNamingMaster'
-            UpnSuffixes             = @(Get-ADSFRawList -InputObject $forest -Name 'UPNSuffixes')
-            SpnSuffixes             = @(Get-ADSFRawList -InputObject $forest -Name 'SPNSuffixes')
-            ConfigurationNamingContext = $State.ConfigNC
-            SchemaNamingContext     = $State.SchemaNC
-            SchemaVersion           = Get-ADSFRawScalar -InputObject $schema -Name 'objectVersion'
-            ForestFunctionality     = Get-ADSFRawScalar -InputObject $State.RootDse -Name 'forestFunctionality'
-            DSHeuristics            = Get-ADSFRawScalar -InputObject $directoryService -Name 'dSHeuristics'
-            TombstoneLifetimeDays   = Get-ADSFRawScalar -InputObject $directoryService -Name 'tombstoneLifetime'
-            DeletedObjectLifetimeDays = Get-ADSFRawScalar -InputObject $directoryService -Name 'msDS-DeletedObjectLifetime'
-            OptionalFeatures        = $features.ToArray()
-            SchemaOptionalAttributes = @($State.SchemaAttributes.Keys | Sort-Object)
-        })
-}
-
-function Get-ADSFDomainRecord {
-    <#
-    .SYNOPSIS
-        Collecteur Domain : domaine, maîtres d'opérations, politique de mots de passe par défaut, liens de GPO du domaine.
-    #>
-    [CmdletBinding()]
-    [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)]
-        [hashtable]$State
-    )
-
-    $domain = $State.Domain
-    $properties = @('objectGUID', 'ms-DS-MachineAccountQuota', 'minPwdLength', 'pwdHistoryLength', 'pwdProperties', 'maxPwdAge',
-        'minPwdAge', 'lockoutThreshold', 'lockoutDuration', 'lockOutObservationWindow', 'gPLink', 'gPOptions', 'whenCreated')
-    $head = @(Get-ADSFCollectObject -SearchBase $State.DomainDN -SearchScope Base -LDAPFilter '(objectClass=*)' -Properties $properties -Server $State.Server) | Select-Object -First 1
-    $pwdProperties = Get-ADSFRawScalar -InputObject $head -Name 'pwdProperties'
-    $maxAge = ConvertFrom-ADSFInterval -Value (Get-ADSFRawValue -InputObject $head -Name 'maxPwdAge')
-    $minAge = ConvertFrom-ADSFInterval -Value (Get-ADSFRawValue -InputObject $head -Name 'minPwdAge')
-    if ($null -ne $maxAge) { $maxAge = [math]::Round($maxAge / 1440, 2) }
-    if ($null -ne $minAge) { $minAge = [math]::Round($minAge / 1440, 2) }
-    $gpLink = [string](Get-ADSFRawScalar -InputObject $head -Name 'gPLink')
-
-    New-ADSFSnapshotRecord -Type 'Domain' -Id $State.DomainSid -Data ([ordered]@{
-            DnsRoot               = Get-ADSFRawScalar -InputObject $domain -Name 'DNSRoot'
-            NetBIOSName           = Get-ADSFRawScalar -InputObject $domain -Name 'NetBIOSName'
-            DistinguishedName     = $State.DomainDN
-            Sid                   = $State.DomainSid
-            ObjectGuid            = Get-ADSFRawScalar -InputObject $head -Name 'objectGUID'
-            DomainMode            = Get-ADSFRawScalar -InputObject $domain -Name 'DomainMode'
-            DomainFunctionality   = Get-ADSFRawScalar -InputObject $State.RootDse -Name 'domainFunctionality'
-            Forest                = Get-ADSFRawScalar -InputObject $domain -Name 'Forest'
-            ParentDomain          = Get-ADSFRawScalar -InputObject $domain -Name 'ParentDomain'
-            ChildDomains          = @(Get-ADSFRawList -InputObject $domain -Name 'ChildDomains')
-            PdcEmulator           = Get-ADSFRawScalar -InputObject $domain -Name 'PDCEmulator'
-            RidMaster             = Get-ADSFRawScalar -InputObject $domain -Name 'RIDMaster'
-            InfrastructureMaster  = Get-ADSFRawScalar -InputObject $domain -Name 'InfrastructureMaster'
-            DomainControllersContainer = $State.DomainControllersContainer
-            MachineAccountQuota   = Get-ADSFRawScalar -InputObject $head -Name 'ms-DS-MachineAccountQuota'
-            PasswordPolicy        = [ordered]@{
-                MinPasswordLength            = Get-ADSFRawScalar -InputObject $head -Name 'minPwdLength'
-                PasswordHistoryLength        = Get-ADSFRawScalar -InputObject $head -Name 'pwdHistoryLength'
-                ComplexityEnabled            = ($null -ne $pwdProperties -and (([long]$pwdProperties -band 1) -eq 1))
-                ReversibleEncryptionEnabled  = ($null -ne $pwdProperties -and (([long]$pwdProperties -band 16) -eq 16))
-                MaxPasswordAgeDays           = $maxAge
-                MinPasswordAgeDays           = $minAge
-                LockoutThreshold             = Get-ADSFRawScalar -InputObject $head -Name 'lockoutThreshold'
-                LockoutDurationMinutes       = ConvertFrom-ADSFInterval -Value (Get-ADSFRawValue -InputObject $head -Name 'lockoutDuration')
-                LockoutObservationWindowMinutes = ConvertFrom-ADSFInterval -Value (Get-ADSFRawValue -InputObject $head -Name 'lockOutObservationWindow')
-            }
-            GpLinkCount           = @(ConvertFrom-ADSFGpLink -GpLink $gpLink).Count
-            BlockInheritance      = ((Get-ADSFRawScalar -InputObject $head -Name 'gPOptions') -eq 1)
-            WhenCreated           = Get-ADSFRawScalar -InputObject $head -Name 'whenCreated'
-        })
-    New-ADSFGpoLinkRecord -ContainerDistinguishedName $State.DomainDN -ContainerType Domain -GpLink $gpLink
-}
-
-function Get-ADSFDomainControllerRecord {
-    <#
-    .SYNOPSIS
-        Collecteur DomainControllers : contrôleurs du domaine (système, site, rôles, catalogue global, RODC).
-    #>
-    [CmdletBinding()]
-    [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)]
-        [hashtable]$State
-    )
-
-    foreach ($controller in Get-ADSFCollectDomainController -Server $State.Server) {
-        $hostName = [string](Get-ADSFRawScalar -InputObject $controller -Name 'HostName')
-        New-ADSFSnapshotRecord -Type 'DomainController' -Id $hostName -Data ([ordered]@{
-                Name                   = Get-ADSFRawScalar -InputObject $controller -Name 'Name'
-                HostName               = $hostName
-                Site                   = Get-ADSFRawScalar -InputObject $controller -Name 'Site'
-                OperatingSystem        = Get-ADSFRawScalar -InputObject $controller -Name 'OperatingSystem'
-                OperatingSystemVersion = Get-ADSFRawScalar -InputObject $controller -Name 'OperatingSystemVersion'
-                IsGlobalCatalog        = Get-ADSFRawScalar -InputObject $controller -Name 'IsGlobalCatalog'
-                IsReadOnly             = Get-ADSFRawScalar -InputObject $controller -Name 'IsReadOnly'
-                Enabled                = Get-ADSFRawScalar -InputObject $controller -Name 'Enabled'
-                OperationMasterRoles   = @(Get-ADSFRawList -InputObject $controller -Name 'OperationMasterRoles')
-                IPv4Address            = Get-ADSFRawScalar -InputObject $controller -Name 'IPv4Address'
-                IPv6Address            = Get-ADSFRawScalar -InputObject $controller -Name 'IPv6Address'
-                ComputerObjectDN       = Get-ADSFRawScalar -InputObject $controller -Name 'ComputerObjectDN'
-            })
-    }
-}
-
-function Get-ADSFTrustRecord {
-    <#
-    .SYNOPSIS
-        Collecteur Trusts : approbations du domaine (sens, type, filtrage des SID, authentification sélective, chiffrement).
-    #>
-    [CmdletBinding()]
-    [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)]
-        [hashtable]$State
-    )
-
-    $properties = @('objectGUID', 'trustPartner', 'flatName', 'trustDirection', 'trustType', 'trustAttributes', 'securityIdentifier',
-        'msDS-SupportedEncryptionTypes', 'whenCreated', 'whenChanged')
-    foreach ($trust in Get-ADSFCollectObject -SearchBase ('CN=System,{0}' -f $State.DomainDN) -SearchScope OneLevel -LDAPFilter '(objectClass=trustedDomain)' -Properties $properties -Server $State.Server) {
-        $direction = Get-ADSFRawScalar -InputObject $trust -Name 'trustDirection'
-        $type = Get-ADSFRawScalar -InputObject $trust -Name 'trustType'
-        $attributes = Get-ADSFRawScalar -InputObject $trust -Name 'trustAttributes'
-        $encryption = Get-ADSFRawScalar -InputObject $trust -Name 'msDS-SupportedEncryptionTypes'
-        $directionName = $null
-        if ($null -ne $direction -and $script:TrustDirections.ContainsKey([int]$direction)) {
-            $directionName = $script:TrustDirections[[int]$direction]
-        }
-        $typeName = $null
-        if ($null -ne $type -and $script:TrustTypes.ContainsKey([int]$type)) {
-            $typeName = $script:TrustTypes[[int]$type]
-        }
-        New-ADSFSnapshotRecord -Type 'Trust' -Id ([string](Get-ADSFRawScalar -InputObject $trust -Name 'objectGUID')) -Data ([ordered]@{
-                TrustPartner             = Get-ADSFRawScalar -InputObject $trust -Name 'trustPartner'
-                FlatName                 = Get-ADSFRawScalar -InputObject $trust -Name 'flatName'
-                DistinguishedName        = [string](Get-ADSFRawValue -InputObject $trust -Name 'DistinguishedName')
-                Sid                      = ConvertFrom-ADSFSidBytes -Value (Get-ADSFRawValue -InputObject $trust -Name 'securityIdentifier')
-                TrustDirection           = $direction
-                Direction                = $directionName
-                TrustType                = $type
-                Type                     = $typeName
-                TrustAttributes          = $attributes
-                AttributeFlags           = @(ConvertTo-ADSFFlagList -Value $attributes -Flags $script:TrustAttributeFlags)
-                SupportedEncryptionTypes = $encryption
-                EncryptionTypes          = @(ConvertTo-ADSFFlagList -Value $encryption -Flags $script:EncryptionTypeFlags)
-                WhenCreated              = Get-ADSFRawScalar -InputObject $trust -Name 'whenCreated'
-                WhenChanged              = Get-ADSFRawScalar -InputObject $trust -Name 'whenChanged'
-            })
-    }
-}
-
-function Get-ADSFPasswordPolicyRecord {
-    <#
-    .SYNOPSIS
-        Collecteur PasswordPolicies : stratégies de mots de passe affinées (PSO) lisibles par le compte.
+        Collection passwordpolicies : politique par défaut du domaine (lue par Discovery) et stratégies affinées (PSO) lisibles par le compte.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -369,12 +315,30 @@ function Get-ADSFPasswordPolicyRecord {
         'msDS-PasswordComplexityEnabled', 'msDS-PasswordReversibleEncryptionEnabled', 'msDS-MaximumPasswordAge', 'msDS-MinimumPasswordAge',
         'msDS-LockoutThreshold', 'msDS-LockoutDuration', 'msDS-LockoutObservationWindow', 'msDS-PSOAppliesTo')
     $container = 'CN=Password Settings Container,CN=System,{0}' -f $State.DomainDN
-    foreach ($policy in Get-ADSFCollectObject -SearchBase $container -SearchScope OneLevel -LDAPFilter '(objectClass=msDS-PasswordSettings)' -Properties $properties -Server $State.Server) {
+    $default = $State.Topology.DefaultPasswordPolicy
+    if ($null -ne $default) {
+        $data = [ordered]@{
+            Kind              = 'Default'
+            Name              = $null
+            DistinguishedName = $State.DomainDN
+            Precedence        = $null
+        }
+        foreach ($key in $default.Keys) {
+            $data[$key] = $default[$key]
+        }
+        $data['AppliesTo'] = @()
+        New-ADSFInventoryRecord -State $State -Type 'PasswordPolicy' -Id $State.DomainSid -Data $data
+    }
+    else {
+        $State.Partial = $script:Strings.DefaultPolicyMissing
+    }
+    foreach ($policy in Get-ADSFInventoryObject -SearchBase $container -SearchScope OneLevel -LDAPFilter '(objectClass=msDS-PasswordSettings)' -Properties $properties -Server $State.Server) {
         $maxAge = ConvertFrom-ADSFInterval -Value (Get-ADSFRawValue -InputObject $policy -Name 'msDS-MaximumPasswordAge')
         $minAge = ConvertFrom-ADSFInterval -Value (Get-ADSFRawValue -InputObject $policy -Name 'msDS-MinimumPasswordAge')
         if ($null -ne $maxAge) { $maxAge = [math]::Round($maxAge / 1440, 2) }
         if ($null -ne $minAge) { $minAge = [math]::Round($minAge / 1440, 2) }
-        New-ADSFSnapshotRecord -Type 'PasswordPolicy' -Id ([string](Get-ADSFRawScalar -InputObject $policy -Name 'objectGUID')) -Data ([ordered]@{
+        New-ADSFInventoryRecord -State $State -Type 'PasswordPolicy' -Id ([string](Get-ADSFRawScalar -InputObject $policy -Name 'objectGUID')) -Data ([ordered]@{
+                Kind                            = 'FineGrained'
                 Name                            = [string](Get-ADSFRawValue -InputObject $policy -Name 'Name')
                 DistinguishedName               = [string](Get-ADSFRawValue -InputObject $policy -Name 'DistinguishedName')
                 Precedence                      = Get-ADSFRawScalar -InputObject $policy -Name 'msDS-PasswordSettingsPrecedence'
@@ -387,15 +351,15 @@ function Get-ADSFPasswordPolicyRecord {
                 LockoutThreshold                = Get-ADSFRawScalar -InputObject $policy -Name 'msDS-LockoutThreshold'
                 LockoutDurationMinutes          = ConvertFrom-ADSFInterval -Value (Get-ADSFRawValue -InputObject $policy -Name 'msDS-LockoutDuration')
                 LockoutObservationWindowMinutes = ConvertFrom-ADSFInterval -Value (Get-ADSFRawValue -InputObject $policy -Name 'msDS-LockoutObservationWindow')
-                AppliesTo                       = @(Get-ADSFRawList -InputObject $policy -Name 'msDS-PSOAppliesTo')
+                AppliesTo                       = @(Get-ADSFSortedList -InputObject (Get-ADSFRawList -InputObject $policy -Name 'msDS-PSOAppliesTo'))
             })
     }
 }
 
-function Get-ADSFOrganizationalUnitRecord {
+function Get-ADSFOrganizationalUnitCollectionRecord {
     <#
     .SYNOPSIS
-        Collecteur OrganizationalUnits : OU du périmètre (et OU des contrôleurs de domaine), avec leurs liens de GPO.
+        Collection OrganizationalUnits : OU du périmètre et OU des contrôleurs de domaine (les liens de GPO sont dans la collection gpolinks).
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -407,19 +371,19 @@ function Get-ADSFOrganizationalUnitRecord {
     $properties = @('objectGUID', 'gPLink', 'gPOptions', 'whenCreated', 'whenChanged')
     $units = [System.Collections.Generic.List[object]]::new()
     $seen = @{}
-    foreach ($unit in Get-ADSFCollectScopedObject -State $State -LDAPFilter '(objectClass=organizationalUnit)' -Properties $properties) {
+    foreach ($unit in Get-ADSFInventoryScopedObject -State $State -LDAPFilter '(objectClass=organizationalUnit)' -Properties $properties) {
         $seen[[string](Get-ADSFRawValue -InputObject $unit -Name 'DistinguishedName')] = $true
         $units.Add($unit)
     }
     if (-not [string]::IsNullOrEmpty($State.DomainControllersContainer) -and -not $seen.ContainsKey($State.DomainControllersContainer)) {
-        foreach ($unit in Get-ADSFCollectObject -SearchBase $State.DomainControllersContainer -SearchScope Base -LDAPFilter '(objectClass=organizationalUnit)' -Properties $properties -Server $State.Server) {
+        foreach ($unit in Get-ADSFInventoryObject -SearchBase $State.DomainControllersContainer -SearchScope Base -LDAPFilter '(objectClass=organizationalUnit)' -Properties $properties -Server $State.Server) {
             $units.Add($unit)
         }
     }
     foreach ($unit in $units) {
         $dn = [string](Get-ADSFRawValue -InputObject $unit -Name 'DistinguishedName')
         $gpLink = [string](Get-ADSFRawScalar -InputObject $unit -Name 'gPLink')
-        New-ADSFSnapshotRecord -Type 'OrganizationalUnit' -Id ([string](Get-ADSFRawScalar -InputObject $unit -Name 'objectGUID')) -Data ([ordered]@{
+        New-ADSFInventoryRecord -State $State -Type 'OrganizationalUnit' -Id ([string](Get-ADSFRawScalar -InputObject $unit -Name 'objectGUID')) -Data ([ordered]@{
                 Name              = [string](Get-ADSFRawValue -InputObject $unit -Name 'Name')
                 DistinguishedName = $dn
                 ObjectGuid        = Get-ADSFRawScalar -InputObject $unit -Name 'objectGUID'
@@ -429,14 +393,13 @@ function Get-ADSFOrganizationalUnitRecord {
                 WhenCreated       = Get-ADSFRawScalar -InputObject $unit -Name 'whenCreated'
                 WhenChanged       = Get-ADSFRawScalar -InputObject $unit -Name 'whenChanged'
             })
-        New-ADSFGpoLinkRecord -ContainerDistinguishedName $dn -ContainerType OrganizationalUnit -GpLink $gpLink
     }
 }
 
-function Get-ADSFUserRecord {
+function Get-ADSFUserCollectionRecord {
     <#
     .SYNOPSIS
-        Collecteur Users : comptes utilisateurs du périmètre et comptes bien connus (Administrator, krbtgt).
+        Collection Users : comptes utilisateurs du périmètre et comptes bien connus (Administrator, krbtgt).
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -448,18 +411,18 @@ function Get-ADSFUserRecord {
     $properties = @('objectGUID', 'objectSid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'primaryGroupID',
         'servicePrincipalName', 'msDS-AllowedToDelegateTo', 'msDS-SupportedEncryptionTypes', 'sIDHistory', 'lastLogonTimestamp', 'pwdLastSet',
         'accountExpires', 'whenCreated', 'whenChanged') + @(Get-ADSFOptionalAttribute -State $State -Name @('msDS-KeyCredentialLink'))
-    foreach ($user in Get-ADSFCollectScopedObject -State $State -LDAPFilter '(&(objectCategory=person)(objectClass=user))' -Properties $properties -IncludeWellKnown) {
+    foreach ($user in Get-ADSFInventoryScopedObject -State $State -LDAPFilter '(&(objectCategory=person)(objectClass=user))' -Properties $properties -IncludeWellKnown) {
         $data = Get-ADSFAccountCommonData -State $State -InputObject $user
         $data['UserPrincipalName'] = Get-ADSFRawScalar -InputObject $user -Name 'userPrincipalName'
         $data['AccountExpires'] = ConvertFrom-ADSFFileTime -Value (Get-ADSFRawScalar -InputObject $user -Name 'accountExpires')
-        New-ADSFSnapshotRecord -Type 'User' -Id ([string]$data.ObjectGuid) -Data $data
+        New-ADSFInventoryRecord -State $State -Type 'User' -Id ([string]$data.ObjectGuid) -Data $data
     }
 }
 
-function Get-ADSFComputerRecord {
+function Get-ADSFComputerCollectionRecord {
     <#
     .SYNOPSIS
-        Collecteur Computers : comptes ordinateurs du périmètre (système, délégations, couverture LAPS sans le mot de passe).
+        Collection Computers : comptes ordinateurs du périmètre (système, délégations, couverture LAPS sans le mot de passe).
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -472,7 +435,7 @@ function Get-ADSFComputerRecord {
     $properties = @('objectGUID', 'objectSid', 'sAMAccountName', 'dNSHostName', 'userAccountControl', 'adminCount', 'primaryGroupID',
         'operatingSystem', 'operatingSystemVersion', 'servicePrincipalName', 'msDS-AllowedToDelegateTo', 'msDS-SupportedEncryptionTypes',
         'sIDHistory', 'lastLogonTimestamp', 'pwdLastSet', 'whenCreated', 'whenChanged') + $optional
-    foreach ($computer in Get-ADSFCollectScopedObject -State $State -LDAPFilter '(objectCategory=computer)' -Properties $properties) {
+    foreach ($computer in Get-ADSFInventoryScopedObject -State $State -LDAPFilter '(objectCategory=computer)' -Properties $properties) {
         $data = Get-ADSFAccountCommonData -State $State -InputObject $computer
         $data['DnsHostName'] = Get-ADSFRawScalar -InputObject $computer -Name 'dNSHostName'
         $data['OperatingSystem'] = Get-ADSFRawScalar -InputObject $computer -Name 'operatingSystem'
@@ -480,16 +443,17 @@ function Get-ADSFComputerRecord {
         $data['AllowedToActOnBehalfSddl'] = Get-ADSFOptionalAttributeValue -State $State -InputObject $computer -Name 'msDS-AllowedToActOnBehalfOfOtherIdentity' -As Sddl
         $data['LegacyLapsExpiration'] = Get-ADSFOptionalAttributeValue -State $State -InputObject $computer -Name 'ms-Mcs-AdmPwdExpirationTime' -As FileTime
         $data['WindowsLapsExpiration'] = Get-ADSFOptionalAttributeValue -State $State -InputObject $computer -Name 'msLAPS-PasswordExpirationTime' -As FileTime
-        New-ADSFSnapshotRecord -Type 'Computer' -Id ([string]$data.ObjectGuid) -Data $data
+        New-ADSFInventoryRecord -State $State -Type 'Computer' -Id ([string]$data.ObjectGuid) -Data $data
     }
 }
 
-function Get-ADSFGroupRecord {
+function Get-ADSFGroupCollectionRecord {
     <#
     .SYNOPSIS
-        Collecteur Groups : groupes du périmètre et groupes privilégiés bien connus, avec leurs membres directs.
+        Collection Groups : groupes du périmètre et groupes privilégiés bien connus, avec leurs membres directs.
     .DESCRIPTION
-        Les membres sont les DN de l'attribut member (appartenance directe). Les membres par
+        Les membres sont les DN de l'attribut member (appartenance directe), relus par memberOf
+        au-delà de la limite de valeurs d'ADWS. Les membres par
         groupe principal (primaryGroupID) sont portés par les comptes ; l'appartenance
         récursive est calculée à l'analyse.
     #>
@@ -501,7 +465,7 @@ function Get-ADSFGroupRecord {
     )
 
     $properties = @('objectGUID', 'objectSid', 'sAMAccountName', 'groupType', 'adminCount', 'member', 'managedBy', 'sIDHistory', 'whenCreated', 'whenChanged')
-    foreach ($group in Get-ADSFCollectScopedObject -State $State -LDAPFilter '(objectClass=group)' -Properties $properties -IncludeWellKnown) {
+    foreach ($group in Get-ADSFInventoryScopedObject -State $State -LDAPFilter '(objectClass=group)' -Properties $properties -IncludeWellKnown) {
         $sid = ConvertFrom-ADSFSidBytes -Value (Get-ADSFRawValue -InputObject $group -Name 'objectSid')
         $groupType = Get-ADSFRawScalar -InputObject $group -Name 'groupType'
         $scope = $null
@@ -514,9 +478,27 @@ function Get-ADSFGroupRecord {
             if (($value -band 0x80000000L) -ne 0) { $category = 'Security' } else { $category = 'Distribution' }
         }
         $members = @(Get-ADSFRawList -InputObject $group -Name 'member')
-        New-ADSFSnapshotRecord -Type 'Group' -Id ([string](Get-ADSFRawScalar -InputObject $group -Name 'objectGUID')) -Data ([ordered]@{
+        $groupDn = [string](Get-ADSFRawValue -InputObject $group -Name 'DistinguishedName')
+        $membersSource = 'member'
+        $membersComplete = $true
+        if ($members.Count -ge $script:MemberValueLimit) {
+            # ADWS limite le nombre de valeurs renvoyées : relecture par le lien inverse memberOf,
+            # paginée, qui couvre aussi les principaux de sécurité étrangers du domaine.
+            try {
+                $filter = '(memberOf={0})' -f (ConvertTo-ADSFLdapFilterValue -Value $groupDn)
+                $members = @(Get-ADSFInventoryObject -SearchBase $State.DomainDN -LDAPFilter $filter -Properties @('objectGUID') -Server $State.Server |
+                        ForEach-Object -Process { [string](Get-ADSFRawValue -InputObject $_ -Name 'DistinguishedName') })
+                $membersSource = 'memberOf'
+            }
+            catch {
+                $membersComplete = $false
+                $State.Partial = $script:Strings.MembersIncomplete -f $groupDn, $_.Exception.Message
+            }
+        }
+        $members = @(Get-ADSFSortedList -InputObject $members)
+        New-ADSFInventoryRecord -State $State -Type 'Group' -Id ([string](Get-ADSFRawScalar -InputObject $group -Name 'objectGUID')) -Data ([ordered]@{
                 SamAccountName    = Get-ADSFRawScalar -InputObject $group -Name 'sAMAccountName'
-                DistinguishedName = [string](Get-ADSFRawValue -InputObject $group -Name 'DistinguishedName')
+                DistinguishedName = $groupDn
                 Sid               = $sid
                 ObjectGuid        = Get-ADSFRawScalar -InputObject $group -Name 'objectGUID'
                 WellKnown         = Get-ADSFWellKnownKey -Sid $sid -Map $State.WellKnown
@@ -526,18 +508,20 @@ function Get-ADSFGroupRecord {
                 AdminCount        = Get-ADSFRawScalar -InputObject $group -Name 'adminCount'
                 ManagedBy         = Get-ADSFRawScalar -InputObject $group -Name 'managedBy'
                 MemberCount       = $members.Count
+                MembersComplete   = $membersComplete
+                MembersSource     = $membersSource
                 Members           = $members
-                SidHistory        = @(Get-ADSFRawSidList -InputObject $group -Name 'sIDHistory')
+                SidHistory        = @(Get-ADSFSortedList -InputObject (Get-ADSFRawSidList -InputObject $group -Name 'sIDHistory'))
                 WhenCreated       = Get-ADSFRawScalar -InputObject $group -Name 'whenCreated'
                 WhenChanged       = Get-ADSFRawScalar -InputObject $group -Name 'whenChanged'
             })
     }
 }
 
-function Get-ADSFServiceAccountRecord {
+function Get-ADSFServiceAccountCollectionRecord {
     <#
     .SYNOPSIS
-        Collecteur ServiceAccounts : comptes de service gérés (gMSA, sMSA), sans leur mot de passe.
+        Collection ServiceAccounts : comptes de service gérés (gMSA, sMSA), sans leur mot de passe.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -551,7 +535,7 @@ function Get-ADSFServiceAccountRecord {
         'servicePrincipalName', 'msDS-AllowedToDelegateTo', 'msDS-SupportedEncryptionTypes', 'msDS-ManagedPasswordInterval', 'sIDHistory',
         'lastLogonTimestamp', 'pwdLastSet', 'whenCreated', 'whenChanged') + $optional
     $filter = '(|(objectClass=msDS-GroupManagedServiceAccount)(objectClass=msDS-ManagedServiceAccount))'
-    foreach ($account in Get-ADSFCollectObject -SearchBase $State.DomainDN -LDAPFilter $filter -Properties $properties -Server $State.Server) {
+    foreach ($account in Get-ADSFInventoryObject -SearchBase $State.DomainDN -LDAPFilter $filter -Properties $properties -Server $State.Server) {
         $data = Get-ADSFAccountCommonData -State $State -InputObject $account
         $classes = @(Get-ADSFRawList -InputObject $account -Name 'objectClass')
         $kind = 'StandaloneManagedServiceAccount'
@@ -562,14 +546,14 @@ function Get-ADSFServiceAccountRecord {
         $data['DnsHostName'] = Get-ADSFRawScalar -InputObject $account -Name 'dNSHostName'
         $data['ManagedPasswordIntervalDays'] = Get-ADSFRawScalar -InputObject $account -Name 'msDS-ManagedPasswordInterval'
         $data['PasswordReadersSddl'] = Get-ADSFOptionalAttributeValue -State $State -InputObject $account -Name 'msDS-GroupMSAMembership' -As Sddl
-        New-ADSFSnapshotRecord -Type 'ServiceAccount' -Id ([string]$data.ObjectGuid) -Data $data
+        New-ADSFInventoryRecord -State $State -Type 'ServiceAccount' -Id ([string]$data.ObjectGuid) -Data $data
     }
 }
 
-function Get-ADSFGroupPolicyRecord {
+function Get-ADSFGroupPolicyCollectionRecord {
     <#
     .SYNOPSIS
-        Collecteur GroupPolicies : conteneurs des GPO dans l'annuaire (état, versions, extensions, filtre WMI).
+        Collection GroupPolicies : conteneurs des GPO dans l'annuaire (état, versions, extensions, filtre WMI).
     .DESCRIPTION
         Seule la partie annuaire (GPC) est lue. Le contenu SYSVOL (GPT) relève d'un lot ultérieur.
     #>
@@ -583,7 +567,7 @@ function Get-ADSFGroupPolicyRecord {
     $properties = @('objectGUID', 'displayName', 'gPCFileSysPath', 'flags', 'versionNumber', 'gPCMachineExtensionNames', 'gPCUserExtensionNames',
         'gPCWQLFilter', 'whenCreated', 'whenChanged')
     $container = 'CN=Policies,CN=System,{0}' -f $State.DomainDN
-    foreach ($gpo in Get-ADSFCollectObject -SearchBase $container -SearchScope OneLevel -LDAPFilter '(objectClass=groupPolicyContainer)' -Properties $properties -Server $State.Server) {
+    foreach ($gpo in Get-ADSFInventoryObject -SearchBase $container -SearchScope OneLevel -LDAPFilter '(objectClass=groupPolicyContainer)' -Properties $properties -Server $State.Server) {
         $flags = Get-ADSFRawScalar -InputObject $gpo -Name 'flags'
         $version = Get-ADSFRawScalar -InputObject $gpo -Name 'versionNumber'
         $userVersion = $null
@@ -597,7 +581,7 @@ function Get-ADSFGroupPolicyRecord {
             $status = $script:GpoStatuses[[int]$flags]
         }
         $guid = ([string](Get-ADSFRawValue -InputObject $gpo -Name 'Name')).ToUpperInvariant()
-        New-ADSFSnapshotRecord -Type 'GroupPolicy' -Id $guid -Data ([ordered]@{
+        New-ADSFInventoryRecord -State $State -Type 'GroupPolicy' -Id $guid -Data ([ordered]@{
                 Guid                    = $guid
                 DisplayName             = Get-ADSFRawScalar -InputObject $gpo -Name 'displayName'
                 DistinguishedName       = [string](Get-ADSFRawValue -InputObject $gpo -Name 'DistinguishedName')
@@ -616,49 +600,10 @@ function Get-ADSFGroupPolicyRecord {
     }
 }
 
-function Get-ADSFSiteRecord {
+function Get-ADSFAclCollectionRecord {
     <#
     .SYNOPSIS
-        Collecteur Sites : sites et sous-réseaux de la forêt, avec les liens de GPO des sites.
-    #>
-    [CmdletBinding()]
-    [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)]
-        [hashtable]$State
-    )
-
-    $sitesDn = 'CN=Sites,{0}' -f $State.ConfigNC
-    $subnetsBySite = @{}
-    foreach ($subnet in Get-ADSFCollectObject -SearchBase ('CN=Subnets,{0}' -f $sitesDn) -SearchScope OneLevel -LDAPFilter '(objectClass=subnet)' -Properties @('siteObject') -Server $State.Server) {
-        $site = [string](Get-ADSFRawScalar -InputObject $subnet -Name 'siteObject')
-        if (-not $subnetsBySite.ContainsKey($site)) {
-            $subnetsBySite[$site] = [System.Collections.Generic.List[string]]::new()
-        }
-        $subnetsBySite[$site].Add([string](Get-ADSFRawValue -InputObject $subnet -Name 'Name'))
-    }
-    foreach ($site in Get-ADSFCollectObject -SearchBase $sitesDn -SearchScope OneLevel -LDAPFilter '(objectClass=site)' -Properties @('objectGUID', 'gPLink', 'whenCreated') -Server $State.Server) {
-        $dn = [string](Get-ADSFRawValue -InputObject $site -Name 'DistinguishedName')
-        $gpLink = [string](Get-ADSFRawScalar -InputObject $site -Name 'gPLink')
-        $subnets = @()
-        if ($subnetsBySite.ContainsKey($dn)) {
-            $subnets = @($subnetsBySite[$dn].ToArray() | Sort-Object)
-        }
-        New-ADSFSnapshotRecord -Type 'Site' -Id ([string](Get-ADSFRawScalar -InputObject $site -Name 'objectGUID')) -Data ([ordered]@{
-                Name              = [string](Get-ADSFRawValue -InputObject $site -Name 'Name')
-                DistinguishedName = $dn
-                Subnets           = $subnets
-                GpLinkCount       = @(ConvertFrom-ADSFGpLink -GpLink $gpLink).Count
-                WhenCreated       = Get-ADSFRawScalar -InputObject $site -Name 'whenCreated'
-            })
-        New-ADSFGpoLinkRecord -ContainerDistinguishedName $dn -ContainerType Site -GpLink $gpLink
-    }
-}
-
-function Get-ADSFAclRecord {
-    <#
-    .SYNOPSIS
-        Collecteur Acl : descripteurs de sécurité (propriétaire et DACL, en SDDL) des objets sensibles.
+        Collection Acl : descripteurs de sécurité (propriétaire et DACL, en SDDL) des objets sensibles.
     .DESCRIPTION
         Cibles : tête du domaine, AdminSDHolder, contextes Configuration et Schéma, conteneur
         des contrôleurs de domaine, OU du périmètre, conteneurs de GPO, objets protégés
@@ -680,7 +625,7 @@ function Get-ADSFAclRecord {
     if (-not [string]::IsNullOrEmpty($State.DomainControllersContainer)) {
         $searches.Add(@{ Reason = 'DomainControllers'; Base = $State.DomainControllersContainer; Scope = 'Base'; Filter = '(objectClass=*)' })
     }
-    foreach ($base in Get-ADSFCollectSearchBase -State $State) {
+    foreach ($base in Get-ADSFInventorySearchBase -State $State) {
         $searches.Add(@{ Reason = 'OrganizationalUnit'; Base = $base; Scope = 'Subtree'; Filter = '(objectClass=organizationalUnit)' })
     }
     $searches.Add(@{ Reason = 'GroupPolicy'; Base = ('CN=Policies,CN=System,{0}' -f $State.DomainDN); Scope = 'OneLevel'; Filter = '(objectClass=groupPolicyContainer)' })
@@ -690,7 +635,7 @@ function Get-ADSFAclRecord {
 
     $seen = @{}
     foreach ($search in $searches) {
-        foreach ($item in Get-ADSFCollectObject -SearchBase $search.Base -SearchScope $search.Scope -LDAPFilter $search.Filter -Properties $properties -Server $State.Server) {
+        foreach ($item in Get-ADSFInventoryObject -SearchBase $search.Base -SearchScope $search.Scope -LDAPFilter $search.Filter -Properties $properties -Server $State.Server) {
             $dn = [string](Get-ADSFRawValue -InputObject $item -Name 'DistinguishedName')
             $guid = [string](Get-ADSFRawScalar -InputObject $item -Name 'objectGUID')
             $key = $guid
@@ -702,7 +647,7 @@ function Get-ADSFAclRecord {
             }
             $seen[$key] = $true
             $sddl = ConvertTo-ADSFSddl -Value (Get-ADSFRawValue -InputObject $item -Name 'nTSecurityDescriptor')
-            New-ADSFSnapshotRecord -Type 'Acl' -Id $key -Data ([ordered]@{
+            New-ADSFInventoryRecord -State $State -Type 'Acl' -Id $key -Data ([ordered]@{
                     DistinguishedName = $dn
                     ObjectGuid        = $guid
                     ObjectClass       = [string](Get-ADSFRawValue -InputObject $item -Name 'ObjectClass')

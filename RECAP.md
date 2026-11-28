@@ -95,3 +95,20 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
 - Le code ADSF.Collect livré avant (version 0.2.0) ne suit pas ce découpage. Décision de l'utilisateur :
   réaligner. Note de conception du lot 1 écrite dans le doc, en attente de validation. Aucun code
   modifié tant qu'elle n'est pas validée.
+
+## Lot 1 réaligné et livré (28/11/2026) : version 0.2.0
+- Note de conception du lot 1 (onglet du doc) validée sans changement ; les six points à valider
+  appliqués tels que proposés.
+- ADSF.Collect retiré, remplacé par ADSF.Discovery (Get-ADSFTopology, Test-ADSFTopologyLevel) et
+  ADSF.Inventory (New-ADSFSnapshot, Import-ADSFSnapshot, Test-ADSFSnapshot, Get-ADSFCollection).
+- Écart à la note : une collection peut aussi avoir le statut Partial (lue en partie, cause
+  indiquée), en plus de Collected et NotEvaluated ; Skipped pour une collection non demandée.
+- Choix techniques : Private/ValueConversion.ps1 de Discovery est chargé aussi par Inventory ;
+  schémas SnapshotManifest et SnapshotRecord dans ADSF.Configuration ; tri ordinal des lignes et
+  des listes pour une collecte reproductible ; .gitattributes protège les octets de la fixture.
+- Tests : 2757 réussis, 0 échec, 1 ignoré sous PowerShell 7.4.6 (Linux). Non exécutés :
+  PowerShell 5.1, PSScriptAnalyzer, labo AD. À vérifier en premier au labo : forme réelle des
+  valeurs de Get-ADObject, accès au SYSVOL avec runas /netonly, groupes de plus de 5 000
+  membres, temps de Test-ADSFSnapshot sur un AD peuplé (une validation de schéma par ligne).
+- Prochain lot : lot 2 (Rules, Audit, Reporting ; catégories PRIV, ACC, KRB, DC, GPO), qui
+  commence par sa note de conception.

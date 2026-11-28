@@ -1,0 +1,43 @@
+﻿@{
+    # --- Collecte ---------------------------------------------------------------
+    CoreModuleMissing      = 'ADSF.Inventory : le module ADSF.Core n''est pas chargé.'
+    ShouldProcessSnapshot  = 'Collecter l''annuaire et le SYSVOL, et écrire le snapshot'
+    SnapshotStart          = 'Snapshot {0} : {1} collection(s) sur {2}.'
+    CollectionDone         = 'Collection {0} : {1}, {2} enregistrement(s) en {3} ms.'
+    CollectionNotEvaluated = 'Collection {0} non évaluée : {1}'
+    SnapshotComplete       = 'Snapshot {0} écrit ({1} enregistrement(s), statut {2}, manifeste SHA-256 {3}).'
+    DefaultPolicyMissing   = 'Politique de mots de passe par défaut non lue (partie Domain de la topologie non évaluée).'
+    MembersIncomplete      = 'Membres du groupe {0} incomplets : {1}'
+    SysvolUnreachable      = 'SYSVOL inaccessible : {0}. Hors domaine, ouvrez la session PowerShell avec runas /netonly.'
+    SysvolReadErrors       = '{0} fichier(s) ou dossier(s) du SYSVOL illisible(s) ; voir ReadErrors.'
+    NoSessionSnapshot      = 'aucun snapshot dans la session ouverte'
+
+    # --- Contrôle ---------------------------------------------------------------
+    SnapshotIntact         = 'Snapshot {0} intègre et conforme au schéma : {1} enregistrement(s).'
+    SnapshotBroken         = 'Snapshot {0} altéré ou non conforme : {1} constat(s).'
+    ReasonDataMissing      = 'Fichier de données introuvable : {0}.'
+    ReasonHash             = '{0} : empreinte SHA-256 incorrecte, attendue {1}, calculée {2}.'
+    ReasonLineCount        = '{0} : nombre de lignes incorrect, attendu {1}, lu {2}.'
+    ReasonLine             = '{0} : ligne {1} illisible.'
+    ReasonSchema           = '{0} : ligne {1} non conforme au schéma ({2}).'
+    ReasonMoreLines        = '{0} : {1} autre(s) ligne(s) non conforme(s).'
+    ReasonTypeCount        = '{0} : nombre d''enregistrements {1} incorrect, attendu {2}, lu {3}.'
+    ReasonUndeclared       = 'Fichier {0} absent du manifeste.'
+    ReasonLogBroken        = 'Journal de la session altéré : {0}'
+    ReasonLogMissing       = 'Le journal ne contient pas la fin du snapshot {0}.'
+    ReasonLogHash          = 'L''empreinte du manifeste journalisée ({0}) diffère de celle du fichier ({1}).'
+
+    # --- Description des collections -------------------------------------------
+    Collection_topology         = 'Forêt, domaine, contrôleurs de domaine, sites et sous-réseaux (lus par ADSF.Discovery).'
+    Collection_trusts           = 'Approbations : sens, type, filtrage des SID, authentification sélective, délégation TGT, chiffrement.'
+    Collection_passwordpolicies = 'Politique de mots de passe par défaut et stratégies affinées (PSO) lisibles par le compte.'
+    Collection_ous              = 'OU du périmètre et OU des contrôleurs de domaine, blocage de l''héritage.'
+    Collection_users            = 'Comptes utilisateurs : état, userAccountControl décodé, SPN, délégations, chiffrement, SIDHistory, dates, Key Credential.'
+    Collection_computers        = 'Comptes ordinateurs : système, délégations dont RBCD, chiffrement, expiration LAPS (jamais le mot de passe).'
+    Collection_groups           = 'Groupes : étendue, type, membres directs, clé d''identité bien connue.'
+    Collection_serviceaccounts  = 'Comptes de service gérés (gMSA, sMSA) et comptes autorisés à lire leur mot de passe.'
+    Collection_gpos             = 'Conteneurs de GPO dans l''annuaire : état, versions, extensions, filtre WMI.'
+    Collection_gpolinks         = 'Liens de GPO de la racine du domaine, des OU et des sites : ordre, activé, appliqué.'
+    Collection_sysvol           = 'Partie SYSVOL des GPO : version, GptTmpl.inf, préférences (cpassword signalé, jamais copié), scripts, GPT orphelins.'
+    Collection_acls             = 'Propriétaire et DACL en SDDL des objets sensibles : racine, AdminSDHolder, Configuration, Schéma, OU, GPO, objets protégés, identités bien connues.'
+}

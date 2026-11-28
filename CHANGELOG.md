@@ -5,31 +5,45 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; nu
 
 ## [0.2.0] - 2026-11-28
 
-Lot 1 : collecte en lecture seule. Aucune règle d'audit ni écriture dans l'annuaire.
+Lot 1 : connaissance, selon la note de conception validée le 28 novembre. Aucune règle d'audit
+ni écriture dans l'annuaire.
 
 ### Ajouté
 
-- `ADSF.Collect` : `Invoke-ADSFCollection` écrit l'instantané de la session
-  (`snapshot.ndjson`, un enregistrement par ligne, et son manifeste `snapshot.json`) à partir
-  de treize collecteurs : forêt, domaine, contrôleurs de domaine, approbations, PSO, OU,
-  utilisateurs, ordinateurs, groupes, comptes de service gérés, GPO (partie annuaire), sites et
-  ACL des objets sensibles. Identités privilégiées reconnues par SID, périmètre limité aux OU
-  de la fiche de mission, attributs facultatifs demandés seulement s'ils existent dans le
-  schéma, collecteur en échec sans arrêt de la collecte.
-- `Get-ADSFCollector`, `Get-ADSFSnapshot` (lecture après contrôle d'empreinte, horodatages
-  texte identiques sous 5.1 et 7) et `Test-ADSFSnapshotIntegrity` (empreinte, lignes, comptes
-  par type, confrontation au journal chaîné).
-- Codes d'erreur `ADSF.COL.001` à `ADSF.COL.006` ; identifiants d'événements Windows 4000.
+- `ADSF.Discovery` : `Get-ADSFTopology` (forêt, domaine, DC et version de Windows Server,
+  niveaux fonctionnels, FSMO, sites et sous-réseaux, approbations, version du schéma,
+  dSHeuristics, fonctionnalités facultatives, attributs facultatifs du schéma ; partie
+  illisible marquée NotEvaluated) et `Test-ADSFTopologyLevel` (DC et niveaux antérieurs à 2016,
+  DC 2016 hors support en janvier 2027).
+- `ADSF.Inventory` : `New-ADSFSnapshot`, `Import-ADSFSnapshot`, `Test-ADSFSnapshot`,
+  `Get-ADSFCollection`. Douze collections, un fichier NDJSON par collection et `manifest.json`
+  avec l'empreinte de chaque fichier ; forêt et domaine sur chaque ligne ; lignes triées pour
+  une collecte reproductible ; statuts Collected, Partial, NotEvaluated et Skipped.
+- Collection `sysvol` : version GPT, `GptTmpl.inf`, préférences avec détection du `cpassword`
+  sans copie, scripts sans paramètres, GPT orphelins.
+- Relecture par `memberOf` des groupes de plus de 5 000 membres.
+- Schémas `SnapshotManifest` et `SnapshotRecord` dans ADSF.Configuration, vérifiés à la relecture.
+- Identité bien connue `B-554` (Pre-Windows 2000 Compatible Access).
+- Snapshot de test `Tests/Fixtures/Snapshots/corp.exemple.fr`, annuaire et SYSVOL simulés
+  partagés (`Tests/Helpers/ADSF.TestDirectory.ps1`).
+- Codes d'erreur `ADSF.DISC.001` à `005` et `ADSF.INV.001` à `004` ; identifiants d'événements
+  Windows 4000 (Discovery) et 5000 (Inventory).
 - Test statique `SecretAttributes` : aucun attribut de secret ni `-Properties *` dans le code.
 
 ### Modifié
 
-- Le test de lecture seule couvre `ADSF.Collect`, et la règle « appels AD regroupés dans
-  `Private/DirectoryAccess.ps1` » s'applique désormais à chaque module.
+- Le test de lecture seule couvre Discovery et Inventory, et la règle « appels AD regroupés
+  dans `Private/DirectoryAccess.ps1` » s'applique à chaque module.
+
+### Retiré
+
+- `ADSF.Collect`, livré le même jour sans note de conception, remplacé par Discovery et
+  Inventory.
 
 ### Reporté
 
-- Contenu SYSVOL des GPO (GPT), modèles de certificats AD CS, objets DNS.
+- `Registry.pol`, magasin ADMX et ACL du SYSVOL ; modèles de certificats AD CS ; objets DNS.
+- Lecture par System.DirectoryServices des gros volumes, si le labo le justifie.
 - Appartenance récursive aux groupes et chemins de contrôle : calculés à l'analyse.
 
 ## [0.1.0] - 2026-11-21
