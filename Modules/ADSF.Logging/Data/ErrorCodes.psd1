@@ -49,4 +49,12 @@
     'ADSF.CORE.050' = @{ Category = 'SecurityError'; Message = 'Chemin hors du dossier de sortie d''ADSF ou protégé : ''{0}''.' }
     'ADSF.CORE.051' = @{ Category = 'ObjectNotFound'; Message = 'Données de mission introuvables : ''{0}''.' }
     'ADSF.CORE.052' = @{ Category = 'ResourceBusy'; Message = 'Impossible de purger ''{0}'' : une session de mission y est ouverte.' }
+
+    # --- ADSF.Collect : collecte et instantanés -------------------------------
+    'ADSF.COL.001'  = @{ Category = 'ConnectionError'; Message = 'Lecture de l''annuaire impossible sur ''{0}'' : {1}' }
+    'ADSF.COL.002'  = @{ Category = 'ReadError'; Message = 'Échec du collecteur {0} : {1}' }
+    'ADSF.COL.003'  = @{ Category = 'ResourceExists'; Message = 'Un instantané existe déjà dans la session : ''{0}''. Utilisez -Force pour le remplacer.' }
+    'ADSF.COL.004'  = @{ Category = 'ObjectNotFound'; Message = 'Instantané introuvable : ''{0}''.' }
+    'ADSF.COL.005'  = @{ Category = 'SecurityError'; Message = 'Instantané altéré ''{0}'' : {1}' }
+    'ADSF.COL.006'  = @{ Category = 'InvalidData'; Message = 'Manifeste d''instantané illisible ''{0}'' : {1}' }
 }

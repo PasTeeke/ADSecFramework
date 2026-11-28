@@ -66,3 +66,20 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
 - Tests : `./Build/Build-ADSF.ps1 -Task Test` sous PowerShell 7.4.6 (Linux) avec Pester 5.7.1 :
   1932 réussis, 0 échec, 1 ignoré. Non exécutés : PowerShell 5.1, tâche Analyze (PSScriptAnalyzer
   indisponible dans l'environnement), labo Active Directory.
+
+## Lot 1 livré (28/11/2026) : version 0.2.0
+- Périmètre retenu sans cahier des charges, faute de l'avoir : collecte en lecture seule,
+  instantané de l'annuaire. Validé par l'utilisateur. À confronter au cahier des charges dès
+  qu'il est dans `docs/`.
+- Module `ADSF.Collect` : `Invoke-ADSFCollection`, `Get-ADSFCollector`, `Get-ADSFSnapshot`,
+  `Test-ADSFSnapshotIntegrity`. Treize collecteurs, voir README section 4.
+- Choix de conception : `Get-ADObject` avec attributs LDAP explicites plutôt que `Get-ADUser`
+  et consorts (une seule cible à simuler, noms indépendants de la langue) ; identifiants de
+  session lus dans ADSF.Core au moment de l'appel, jamais exposés ; instantané en NDJSON
+  attesté par le journal chaîné ; dates relues en texte UTC sous 5.1 comme sous 7.
+- Tests : 2445 réussis, 0 échec, 1 ignoré sous PowerShell 7.4.6 (Linux). Non exécutés :
+  PowerShell 5.1, PSScriptAnalyzer, labo Active Directory. Points à vérifier en premier au labo :
+  forme réelle des valeurs renvoyées par `Get-ADObject` (collections, SID, descripteurs),
+  appel des fonctions privées d'ADSF.Core depuis ADSF.Collect, groupes de plus de 5000 membres.
+- `Invoke-ADSFAudit` (étape 1 du flux) n'existe pas encore : il assemblera collecte, règles et
+  rapport d'état initial dans un lot suivant.

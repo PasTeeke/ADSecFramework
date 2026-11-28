@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 # Règle d'architecture : seul ADSF.Plan (lot ultérieur), à partir d'un plan approuvé, écrit
 # dans l'annuaire ou dans les GPO. Les autres modules sont en lecture seule.
-# Dans ADSF.Core, les appels au module ActiveDirectory passent tous par
+# Dans chaque module, les appels au module ActiveDirectory passent tous par
 # Private/DirectoryAccess.ps1 : c'est ce qui permet de les simuler dans les tests.
 
 BeforeDiscovery {
@@ -14,7 +14,7 @@ BeforeDiscovery {
             $script:Files.Add(@{ Path = $file.FullName; Name = (Get-ADSFTestRelativePath -Path $file.FullName) })
         }
     }
-    $script:CoreFiles = @($script:Files | Where-Object -FilterScript { $_.Name -like 'Modules/ADSF.Core/*' -and $_.Name -notlike '*/DirectoryAccess.ps1' })
+    $script:AccessFiles = @($script:Files | Where-Object -FilterScript { $_.Name -notlike '*/DirectoryAccess.ps1' })
 }
 
 BeforeAll {
@@ -69,8 +69,8 @@ Describe 'Modules en lecture seule vis-à-vis de l''annuaire' {
     }
 }
 
-Describe 'Accès à l''annuaire regroupés dans DirectoryAccess.ps1 (ADSF.Core)' {
-    It '<Name> n''appelle pas directement le module ActiveDirectory' -ForEach $script:CoreFiles {
+Describe 'Accès à l''annuaire regroupés dans Private/DirectoryAccess.ps1' {
+    It '<Name> n''appelle pas directement le module ActiveDirectory' -ForEach $script:AccessFiles {
         $parsed = Get-ADSFTestAst -Path $Path
         $commands = Find-ADSFTestAst -Ast $parsed.Ast -Predicate { param($n) $n -is [System.Management.Automation.Language.CommandAst] }
         $findings = @($commands | Where-Object -FilterScript { [string]$_.GetCommandName() -match '^[A-Za-z]+-AD(?!SF)' } |

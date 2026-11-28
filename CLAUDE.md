@@ -6,8 +6,10 @@ Lire RECAP.md pour l'historique et l'état d'avancement. Le cahier des charges d
 dans le dépôt (par exemple `docs/`) : le relire avant toute décision de conception.
 
 ## Flux en 5 étapes (cible)
-À la version 0.1.0 (lot 0), aucune de ces fonctions n'existe encore : seuls ADSF.Logging,
-ADSF.Configuration et ADSF.Core sont livrés. Voir RECAP.md, section « État constaté ».
+À la version 0.2.0 (lots 0 et 1), seuls ADSF.Logging, ADSF.Configuration, ADSF.Core et
+ADSF.Collect sont livrés. L'étape 1 dispose de la collecte (`Invoke-ADSFCollection`, instantané
+de l'annuaire) ; `Invoke-ADSFAudit` et les fonctions des étapes 2 à 5 restent à écrire.
+Voir RECAP.md.
 
 1. Audit et découverte : `Invoke-ADSFAudit` (instantané et rapport d'état initial).
 2. Préparation : `New-ADSFTierPlan -Stage Preparation` (OU, groupes vides, GPO avec liens désactivés).

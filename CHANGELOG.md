@@ -3,6 +3,35 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.0] - 2026-11-28
+
+Lot 1 : collecte en lecture seule. Aucune règle d'audit ni écriture dans l'annuaire.
+
+### Ajouté
+
+- `ADSF.Collect` : `Invoke-ADSFCollection` écrit l'instantané de la session
+  (`snapshot.ndjson`, un enregistrement par ligne, et son manifeste `snapshot.json`) à partir
+  de treize collecteurs : forêt, domaine, contrôleurs de domaine, approbations, PSO, OU,
+  utilisateurs, ordinateurs, groupes, comptes de service gérés, GPO (partie annuaire), sites et
+  ACL des objets sensibles. Identités privilégiées reconnues par SID, périmètre limité aux OU
+  de la fiche de mission, attributs facultatifs demandés seulement s'ils existent dans le
+  schéma, collecteur en échec sans arrêt de la collecte.
+- `Get-ADSFCollector`, `Get-ADSFSnapshot` (lecture après contrôle d'empreinte, horodatages
+  texte identiques sous 5.1 et 7) et `Test-ADSFSnapshotIntegrity` (empreinte, lignes, comptes
+  par type, confrontation au journal chaîné).
+- Codes d'erreur `ADSF.COL.001` à `ADSF.COL.006` ; identifiants d'événements Windows 4000.
+- Test statique `SecretAttributes` : aucun attribut de secret ni `-Properties *` dans le code.
+
+### Modifié
+
+- Le test de lecture seule couvre `ADSF.Collect`, et la règle « appels AD regroupés dans
+  `Private/DirectoryAccess.ps1` » s'applique désormais à chaque module.
+
+### Reporté
+
+- Contenu SYSVOL des GPO (GPT), modèles de certificats AD CS, objets DNS.
+- Appartenance récursive aux groupes et chemins de contrôle : calculés à l'analyse.
+
 ## [0.1.0] - 2026-11-21
 
 Lot 0 : fondations. Aucune règle d'audit ni écriture dans l'annuaire.
