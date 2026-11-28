@@ -83,3 +83,15 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   appel des fonctions privées d'ADSF.Core depuis ADSF.Collect, groupes de plus de 5000 membres.
 - `Invoke-ADSFAudit` (étape 1 du flux) n'existe pas encore : il assemblera collecte, règles et
   rapport d'état initial dans un lot suivant.
+
+## Réalignement sur le dossier d'architecture (28/11/2026)
+- Dossier d'architecture retrouvé (doc Claude Docs, onglets « Tab 1 », « Lot 0 » et « Lot 1 — note de
+  conception ») et copié dans `docs/Dossier-architecture.md`. Il cite les exigences du cahier des
+  charges ; le cahier lui-même reste à verser au dépôt.
+- Le dossier définit le lot 1 comme « Connaissance » : modules ADSF.Discovery (Get-ADSFTopology) et
+  ADSF.Inventory (New-ADSFSnapshot, Import-ADSFSnapshot), snapshot en dossier NDJSON (un fichier par
+  collection) avec manifest.json et empreinte par fichier, forêt et domaine sur chaque objet, SYSVOL.
+  Il exige aussi une note de conception validée avant le code.
+- Le code ADSF.Collect livré avant (version 0.2.0) ne suit pas ce découpage. Décision de l'utilisateur :
+  réaligner. Note de conception du lot 1 écrite dans le doc, en attente de validation. Aucun code
+  modifié tant qu'elle n'est pas validée.

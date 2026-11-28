@@ -2,8 +2,10 @@
 
 Framework PowerShell construit à partir d'un cahier des charges. Il audite un annuaire en lecture seule,
 prépare la séparation en tiers et applique les changements uniquement par plans approuvés.
-Lire RECAP.md pour l'historique et l'état d'avancement. Le cahier des charges d'origine doit se trouver
-dans le dépôt (par exemple `docs/`) : le relire avant toute décision de conception.
+Lire RECAP.md pour l'historique et l'état d'avancement. Le dossier d'architecture est dans
+`docs/Dossier-architecture.md` (découpage en 17 modules et en lots, formats, règles) : le relire avant
+toute décision de conception. Chaque lot commence par une note de conception validée par l'utilisateur.
+Le cahier des charges d'origine reste à verser dans `docs/`.
 
 ## Flux en 5 étapes (cible)
 À la version 0.2.0 (lots 0 et 1), seuls ADSF.Logging, ADSF.Configuration, ADSF.Core et
