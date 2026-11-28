@@ -1,0 +1,105 @@
+﻿@{
+    # --- Sessions de mission ---------------------------------------------------
+    ShouldProcessEnter            = 'Créer le dossier de session et ouvrir le journal'
+    ShouldProcessExit             = 'Fermer la session et archiver le dossier de sortie'
+    MissionEnter                  = 'Session ouverte : client {0}, mission {1}, mode {2}, profil {3}, DC {4}.'
+    MissionEnterRefused           = 'Ouverture de session refusée : {0}'
+    MissionEnterWhatIf            = 'Simulation : contrôles exécutés, aucune session ouverte.'
+    MissionExit                   = 'Session {0} fermée. Journal : {1} ; empreinte finale : {2}.'
+    MissionArchive                = 'Archive de session : {0} (SHA-256 {1}).'
+    MissionAcknowledgement        = 'Acquittement explicite : profil Privilégié depuis une machine non approuvée ({0}).'
+
+    # --- Contrôles d'Enter-ADSFMission -----------------------------------------
+    CheckIntegrityOk              = 'Intégrité du framework vérifiée : {0}.'
+    CheckIntegrityUnverified      = 'Intégrité du framework non vérifiée : {0}'
+    CheckIntegrityBroken          = 'Intégrité du framework compromise : {0}'
+    CheckDatesOk                  = 'Date du jour dans la période de mission ({0} au {1}).'
+    CheckDatesOutside             = 'Date du jour hors de la période de mission ({0} au {1}).'
+    CheckProfileOk                = 'Profil d''exécution {0} et mode {1} conformes à la fiche de mission.'
+    CheckDirectoryOk              = 'Domaine {0} lu via {1} (niveau fonctionnel {2}).'
+    CheckScopeOk                  = 'Domaine {0} dans le périmètre de la mission.'
+    CheckAccountUnknown           = 'Compte d''exécution non identifié (session runas /netonly, machine hors domaine ou autre plateforme) : contrôle de moindre privilège non effectué. Passez -Credential pour l''activer.'
+    CheckAccountNotFound          = 'Compte {0} introuvable dans l''annuaire : contrôle de moindre privilège non effectué.'
+    CheckAccountStandardOk        = 'Compte {0} sans groupe privilégié : conforme au profil Standard.'
+    CheckAccountStandardPrivileged = 'Le compte {0} est membre de groupes privilégiés ({1}) alors que le profil Standard n''en a pas besoin : utilisez un compte sans privilège.'
+    CheckAccountPrivilegedOk      = 'Compte {0} : {1}.'
+    CheckAccountPrivilegedMissing = 'Le compte {0} n''est ni admin du domaine ni administrateur intégré : les opérations du profil Privilégié risquent d''échouer.'
+    CheckHostStandard             = 'Machine d''exécution : {0} ({1}).'
+    CheckHostTrusted              = 'Machine d''exécution de confiance Tier 0 : {0}.'
+    CheckHostBlocked              = 'Bloqué par la configuration (Security.PawEnforcement = Block).'
+    CheckHostAckRequired          = 'Après accord écrit du client, relancez avec -AcknowledgeUntrustedHost.'
+    CheckLeftoverNone             = 'Aucune session précédente restée ouverte pour cette mission.'
+    CheckLeftoverFound            = 'Session(s) précédente(s) non fermée(s), données en clair : {0}. Archivez-les ou purgez-les avec Remove-ADSFMissionData.'
+    HostDomainJoined              = 'jointe au domaine {0}'
+    HostNotJoined                 = 'hors domaine'
+    AccountPrivilegedNone         = 'aucun groupe privilégié'
+
+    PrivilegedLabels              = @{
+        'D-500' = 'compte Administrateur intégré (RID 500)'
+        'D-512' = 'Admins du domaine (RID 512)'
+        'F-518' = 'Administrateurs du schéma (RID 518)'
+        'F-519' = 'Administrateurs de l''entreprise (RID 519)'
+        'D-520' = 'Propriétaires créateurs de la stratégie de groupe (RID 520)'
+        'D-526' = 'Administrateurs clés (RID 526)'
+        'F-527' = 'Administrateurs clés Entreprise (RID 527)'
+        'B-544' = 'Administrateurs intégrés (S-1-5-32-544)'
+        'B-548' = 'Opérateurs de compte (S-1-5-32-548)'
+        'B-549' = 'Opérateurs de serveur (S-1-5-32-549)'
+        'B-550' = 'Opérateurs d''impression (S-1-5-32-550)'
+        'B-551' = 'Opérateurs de sauvegarde (S-1-5-32-551)'
+    }
+
+    # --- Contexte ----------------------------------------------------------------
+    ContextNone                   = 'Aucune session de mission ouverte.'
+
+    # --- Prérequis -----------------------------------------------------------------
+    PrereqPowerShellOk            = 'PowerShell {0} ({1}).'
+    PrereqPowerShellFail          = 'PowerShell {0} : la version 5.1 au minimum est requise.'
+    PrereqModuleOk                = 'Module {0} {1} disponible.'
+    PrereqModuleMissing           = 'Module {0} absent : installez les outils RSAT correspondants.'
+    PrereqDcOk                    = 'Service ADWS (port 9389) joignable sur {0}.'
+    PrereqDcFail                  = 'Service ADWS (port 9389) injoignable sur {0}.'
+    PrereqLevelOk                 = 'Niveau fonctionnel du domaine : {0}.'
+    PrereqLevelFail               = 'Niveau fonctionnel du domaine {0} : 2016 au minimum pour les modes qui modifient l''annuaire.'
+    PrereqLevelUnknown            = 'Niveau fonctionnel du domaine non reconnu : {0}.'
+    PrereqProfileOk               = 'Profil d''exécution Privilégié.'
+    PrereqProfileFail             = 'Profil d''exécution {0} : le profil Privilégié est requis.'
+    PrereqPawOk                   = 'Machine d''exécution de confiance Tier 0 ({0}).'
+    PrereqPawFail                 = 'La machine d''exécution ({0}) n''est ni un poste d''administration Tier 0 ni un contrôleur de domaine.'
+    PrereqContextRequired         = 'Ce contrôle exige une session de mission ouverte (Enter-ADSFMission).'
+
+    # --- Intégrité -------------------------------------------------------------
+    IntegrityCatalogValid         = 'catalogue {0} valide (signature : {1})'
+    IntegrityCatalogInvalid       = 'le catalogue {0} ne correspond plus aux fichiers ({1} écart(s))'
+    IntegrityManifestValid        = 'manifeste {0} valide ({1} fichiers)'
+    IntegrityManifestInvalid      = 'le manifeste {0} ne correspond plus aux fichiers ({1} écart(s))'
+    IntegrityNone                 = 'aucun catalogue ni manifeste d''intégrité dans {0} (copie de développement ?)'
+    IntegrityMismatch             = 'empreinte différente'
+    IntegrityMissingFile          = 'fichier référencé absent'
+    IntegrityExtraFile            = 'fichier non référencé'
+    IntegrityBadLine              = 'ligne de manifeste illisible'
+
+    # --- Plans -----------------------------------------------------------------
+    PlanCreated                   = 'Plan {0} créé ({1}).'
+    PlanOperationAdded            = 'Opération {0} ({1}) ajoutée au lot {2} du plan {3}.'
+    PlanExported                  = 'Plan {0} écrit : {1} (empreinte {2}).'
+    PlanImported                  = 'Plan {0} relu : {1} (empreinte {2}).'
+    PlanSecretValue               = 'valeur secrète (SecureString, PSCredential ou NetworkCredential) interdite dans un plan'
+    PlanSecretName                = 'la propriété ''{0}'' désigne un secret : un plan ne contient jamais de secret'
+    PlanUnsupportedType           = 'type {0} non pris en charge'
+    PlanNonCanonicalDate          = 'date ''{0}'' au format non canonique : utilisez un objet DateTime ou le format aaaa-MM-jjTHH:mm:ss.fffZ'
+    PlanMissingProperty           = 'propriété obligatoire absente'
+    PlanBadValue                  = 'valeur invalide : ''{0}'''
+    PlanIssues                    = '{0} écart(s) : {1}'
+    ShouldProcessExportPlan       = 'Écrire le plan'
+
+    # --- Purge -----------------------------------------------------------------
+    ShouldProcessPurge            = 'Supprimer définitivement les données de mission'
+    PurgeDone                     = 'Données purgées : {0} ({1} fichier(s), {2} octet(s)).'
+    PurgeNothingExpired           = 'Aucune donnée de mission arrivée à échéance.'
+    PurgeMissionJsonUnreadable    = 'Fichier mission.json illisible, dossier ignoré : {0}'
+
+    # --- Résolution des identités ----------------------------------------------
+    PrincipalLocal                = 'SID {0} résolu localement : {1}.'
+    IssueSeparator                = ' ; '
+}

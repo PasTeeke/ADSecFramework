@@ -1,0 +1,41 @@
+﻿@{
+    # Validation par schéma
+    ValueNull              = 'Valeur nulle non autorisée.'
+    KeyRequired            = 'Clé obligatoire absente.'
+    KeyUnknown             = 'Clé inconnue : vérifiez son orthographe.'
+    TypeString             = 'Une chaîne de caractères est attendue (type lu : {0}).'
+    TypeInt                = 'Un nombre entier est attendu (type lu : {0}).'
+    TypeBool               = 'Une valeur $true ou $false est attendue (type lu : {0}).'
+    TypeDate               = 'Une date au format ''aaaa-MM-jj'' est attendue (valeur lue : {0}).'
+    TypeHashtable          = 'Une table @{{ ... }} est attendue (type lu : {0}).'
+    TypeUnknown            = 'Type de schéma inconnu : {0}.'
+    PatternMismatch        = 'La valeur ''{0}'' ne respecte pas le format attendu.'
+    NotAllowed             = 'La valeur ''{0}'' n''est pas autorisée. Valeurs possibles : {1}.'
+    TooShort               = 'Valeur trop courte : {0} caractère(s) au minimum.'
+    TooLong                = 'Valeur trop longue : {0} caractère(s) au maximum.'
+    BelowMinimum           = 'Valeur inférieure au minimum autorisé ({0}).'
+    AboveMaximum           = 'Valeur supérieure au maximum autorisé ({0}).'
+    TooFewItems            = 'Au moins {0} élément(s) attendu(s).'
+    TooManyItems           = 'Au plus {0} élément(s) attendu(s).'
+    SchemaVersionMismatch  = 'Version de schéma ''{0}'' incompatible : version majeure {1} attendue.'
+
+    # Règles de cohérence
+    EndBeforeStart         = 'La date de fin ({0}) précède la date de début ({1}).'
+    DomainNotInScope       = 'Le domaine ''{0}'' n''est pas dans le périmètre de la mission (Mission.Scope.Domains).'
+    ReservedClientName     = 'Le nom de client ''{0}'' est réservé.'
+    PrivilegedWithoutApproval = 'Profil Privilégié sans référence d''autorisation : il sera refusé tant que Mission.PrivilegedApproval n''est pas renseigné.'
+    ExceptionTooLong       = 'Dérogation au-delà de 12 mois (expire le {0}).'
+    ExceptionExpired       = 'Dérogation expirée depuis le {0} : la règle redevient un écart.'
+    ExceptionDuplicate     = 'Dérogation en double pour la règle {0} et le périmètre ''{1}''.'
+    OuOutsideDomain        = 'L''OU ''{0}'' n''appartient pas à un domaine du périmètre.'
+
+    # Messages
+    ValidationPassed       = 'Fichier conforme au schéma {0}.'
+    ValidationWarnings     = 'Fichier conforme au schéma {0}, avec {1} avertissement(s).'
+    ValidationFailed       = 'Fichier non conforme au schéma {0} : {1} erreur(s).'
+    SettingsSource         = 'Paramètres chargés depuis : {0}'
+    SettingsDefaultsOnly   = 'Aucun fichier de paramètres trouvé : valeurs par défaut utilisées.'
+    ProfileLoaded          = 'Profil client chargé : {0}'
+    ShouldProcessProfile   = 'Créer le profil client'
+    IssueSeparator         = ' ; '
+}

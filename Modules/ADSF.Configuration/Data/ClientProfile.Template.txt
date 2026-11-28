@@ -1,0 +1,48 @@
+# Profil client ADSecFramework - généré le {{Generated}}
+# Ce fichier contient la fiche de mission. Il est lu par Import-PowerShellDataFile :
+# aucune commande n'y est exécutée. Validez-le avec Test-ADSFConfiguration -Kind ClientProfile.
+@{
+    SchemaVersion  = '1.0'
+    Client         = '{{Client}}'
+
+    Mission        = @{
+        Reference             = '{{MissionReference}}'
+        # Référence du bon de commande ou du contrat
+        Mandate               = {{Mandate}}
+        StartDate             = '{{StartDate}}'
+        EndDate               = '{{EndDate}}'
+        # Standard : compte sans privilège, audit et simulation uniquement.
+        # Privileged : compte admin du domaine, sur autorisation écrite du client.
+        ExecutionProfile      = '{{ExecutionProfile}}'
+        # Référence de l'autorisation écrite du client pour le profil Privilégié
+        PrivilegedApproval    = {{PrivilegedApproval}}
+        # Référence de l'autorisation distincte pour l'audit des mots de passe (DSInternals)
+        PasswordAuditApproval = $null
+        Scope                 = @{
+            Domains = @('{{Domain}}')
+            # DN des OU qui limitent le périmètre ; liste vide = tout le domaine
+            OUs     = @()
+        }
+        # Conservation des données de mission après la date de fin, en jours
+        RetentionDays         = {{RetentionDays}}
+    }
+
+    Domain         = @{
+        Fqdn        = '{{Domain}}'
+        # Contrôleur de domaine à utiliser ; $null = découverte automatique
+        PreferredDC = $null
+    }
+
+    # Seuils proposés par ADSF (valeurs de travail, pas des exigences officielles)
+    Thresholds     = @{
+        InactiveDays             = 90
+        KrbtgtPasswordMaxAgeDays = 180
+        AdminPasswordMaxAgeDays  = 365
+    }
+
+    # Surcharge des conventions de nommage par défaut (voir Get-ADSFNamingConvention)
+    Naming         = @{}
+
+    # Fichier des dérogations, relatif à ce profil ; $null = aucune dérogation
+    ExceptionsPath = $null
+}

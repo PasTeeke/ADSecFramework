@@ -1,0 +1,68 @@
+# ADSecFramework : récapitulatif pour reprise dans Claude Code
+
+Source : conversation claude.ai « Lacunes du cahier des charges » (24/11/2026, 31 échanges).
+**Limite importante** : je n'ai lu que des extraits de cette conversation, pas l'intégralité. Ce récap est
+donc partiel. À compléter, surtout l'état exact des lots.
+
+## Point de départ
+Le premier message de la conversation est vide : c'était probablement le cahier des charges en pièce jointe.
+Il faut le retrouver et le mettre dans le dépôt. Le sujet de la conversation : identifier les lacunes de ce
+cahier des charges, puis les intégrer au framework.
+
+## Exigences du cahier des charges et mécanismes retenus
+| Exigence | Mécanisme |
+|---|---|
+| Aucun changement sans validation | Plan approuvé (statut + empreinte SHA-256) exigé par `Invoke-ADSFPlan` |
+| Lecture seule pour l'audit | Collecte et analyse sans cmdlet d'écriture, vérifié par test statique |
+| WhatIf ou simulation | `SupportsShouldProcess`, `ConfirmImpact High`, mode Simulation sur les plans |
+| Journalisation et traçabilité | Journal JSONL par exécution, journal d'événements Windows, RunId, PlanId, OpId, RuleId |
+| Gestion des erreurs | Erreurs typées avec code ADSF, arrêt du lot à la première erreur d'écriture |
+| Prérequis et droits | `Test-ADSFPrerequisite` avant chaque opération |
+| Détection des conflits | Comparaison état cible / état réel, contrôle de dérive avant application |
+| Sauvegarde et retour arrière | Sauvegarde des objets, ACL et GPO touchés, opération inverse par opération |
+| Validation des CSV | Schéma, objectGUID, cohérence de tier, doublons |
+| Compatibilité | Matrice PowerShell 5.1 / 7 × Windows Server 2016 à 2025 × OS français et anglais |
+| Documentation des paramètres | Fiches du catalogue générées automatiquement |
+| Ne jamais appliquer aveuglément | Chaque remédiation déclare risques et prérequis d'observation |
+
+## Lacunes identifiées dans le cahier des charges
+Le cahier des charges couvre l'annuaire lui-même, mais pas :
+- les équivalents Tier 0 hors annuaire ;
+- les chemins de contrôle transitifs ;
+- les évolutions de protocoles imposées par Microsoft en 2026.
+
+## Décision prise : cinq extensions intégrées, plan porté à onze lots
+- **Nouveau lot 3c, en lecture seule** : indices de compromission, inventaire des comptes de service et de
+  leurs usages réels, préparation à la restauration de forêt (plan de restauration propre au client),
+  contrôle de la couverture de détection. Catégories COMP, SVC et REC.
+- **Lot 6 (durcissement)** : activation de la journalisation de sécurité sur les contrôleurs de domaine
+  (stratégie d'audit avancée, taille des journaux), comptes leurres en option.
+- **Lot 7 (migration, phases 3 à 5)** : passage des comptes de service aux gMSA, tests d'isolation entre tiers.
+- Les modifications (journaux, gMSA) passent par un plan approuvé, avec retour arrière.
+- Critère de réussite du lot 3c : toutes les traces de compromission semées au labo sont retrouvées, aucun
+  faux positif sur un labo propre.
+
+## À reconstituer depuis la conversation d'origine
+- Le code d'ADSecFramework (archive livrée ou à redemander) et la version courante.
+- L'état d'avancement des onze lots.
+- Les décisions de conception hors extraits lus.
+
+## Lien avec HostSecFramework
+HostSecFramework (dépôt séparé) reprend les principes de ce framework et produit un format de résultats
+(`hsf-results.schema.json`) consolidable avec celui d'ADSecFramework. Garder les deux compatibles.
+
+## État constaté à l'import dans le dépôt (28/11/2026)
+- Code importé depuis l'archive `ADSecFramework-0.1.0-source.zip` (datée du 21/11/2026) : **version 0.1.0,
+  lot 0 (fondations)** uniquement. Modules livrés : `ADSF.Logging`, `ADSF.Configuration`, `ADSF.Core`.
+  Aucune règle d'audit, aucun rapport, aucune écriture dans l'annuaire (voir CHANGELOG.md).
+- Les fonctions du flux en 5 étapes citées dans CLAUDE.md (`Invoke-ADSFAudit`, `New-ADSFTierPlan`,
+  `Compare-ADSFTargetState`, `Export-ADSFMigrationTemplate`, `Test-ADSFMigrationFile`,
+  `New-ADSFMigrationPlan`, `Invoke-ADSFPlan`, `Test-ADSFTierSeparation`) ne sont pas encore écrites.
+  Déjà présents : `Test-ADSFPrerequisite`, modèle de plan (`New-ADSFPlan`, `Add-ADSFPlanOperation`,
+  `Export-ADSFPlan`, `Import-ADSFPlan`, `Get-ADSFPlanHash`), journal chaîné, sessions de mission.
+- La conversation du 24/11 (lacunes, plan à onze lots, lot 3c) est postérieure à cette archive : les
+  extensions décidées ne sont pas dans le code. S'il existe une version plus récente que 0.1.0, elle manque.
+- Le cahier des charges n'est pas dans le dépôt (`docs/` absent) : à fournir.
+- Tests : `./Build/Build-ADSF.ps1 -Task Test` sous PowerShell 7.4.6 (Linux) avec Pester 5.7.1 :
+  1932 réussis, 0 échec, 1 ignoré. Non exécutés : PowerShell 5.1, tâche Analyze (PSScriptAnalyzer
+  indisponible dans l'environnement), labo Active Directory.
