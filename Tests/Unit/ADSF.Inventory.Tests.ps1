@@ -27,9 +27,9 @@ AfterAll {
 }
 
 Describe 'Get-ADSFCollection' {
-    It 'liste les douze collections dans l''ordre, avec une description' {
+    It 'liste les quatorze collections dans l''ordre, avec une description' {
         $collections = @(Get-ADSFCollection)
-        @($collections.Name) | Should -Be @('topology', 'trusts', 'passwordpolicies', 'ous', 'users', 'computers', 'groups', 'serviceaccounts', 'gpos', 'gpolinks', 'sysvol', 'acls')
+        @($collections.Name) | Should -Be @('topology', 'trusts', 'passwordpolicies', 'ous', 'users', 'computers', 'groups', 'serviceaccounts', 'gpos', 'gpolinks', 'sysvol', 'acls', 'permissions', 'tier0hints')
         @($collections | Where-Object -FilterScript { [string]::IsNullOrEmpty($_.Description) }) | Should -BeNullOrEmpty
         @($collections.File) | Should -Contain 'users.ndjson'
         @($collections.Profile | Sort-Object -Unique) | Should -Be @('Standard')
@@ -75,7 +75,7 @@ Describe 'New-ADSFSnapshot - snapshot complet' {
         $script:Snapshot.ExecutionProfile | Should -Be 'Standard'
         $files = @(Get-ChildItem -LiteralPath $script:Snapshot.Path -File | ForEach-Object -Process { $_.Name } | Sort-Object)
         $files | Should -Be @('acls.ndjson', 'computers.ndjson', 'gpolinks.ndjson', 'gpos.ndjson', 'groups.ndjson', 'manifest.json', 'ous.ndjson',
-            'passwordpolicies.ndjson', 'serviceaccounts.ndjson', 'sysvol.ndjson', 'topology.ndjson', 'trusts.ndjson', 'users.ndjson')
+            'passwordpolicies.ndjson', 'permissions.ndjson', 'serviceaccounts.ndjson', 'sysvol.ndjson', 'tier0hints.ndjson', 'topology.ndjson', 'trusts.ndjson', 'users.ndjson')
     }
 
     It 'déclare chaque collection avec son statut, son nombre d''objets et son empreinte' {
@@ -90,8 +90,8 @@ Describe 'New-ADSFSnapshot - snapshot complet' {
         $counts['trusts'] | Should -Be 1
         $counts['passwordpolicies'] | Should -Be 2
         $counts['ous'] | Should -Be 4
-        $counts['users'] | Should -Be 4
-        $counts['computers'] | Should -Be 3
+        $counts['users'] | Should -Be 5
+        $counts['computers'] | Should -Be 5
         $counts['groups'] | Should -Be 4
         $counts['serviceaccounts'] | Should -Be 1
         $counts['gpos'] | Should -Be 3
@@ -262,6 +262,49 @@ Describe 'New-ADSFSnapshot - snapshot complet' {
         @($acls | Where-Object -FilterScript { $_.Data.Reason -eq 'GroupPolicy' }).Count | Should -Be 3
         $acls.Count | Should -Be @($acls.Id | Sort-Object -Unique).Count
     }
+
+    It 'lit les GUID du filtre de permissions dans le schéma et les droits étendus de la forêt' {
+        $records = @(Get-TestRecord -Collection 'permissions')
+        $filter = @($records | Where-Object -FilterScript { $_.Type -eq 'PermissionFilter' })[0].Data
+        $filter.Version | Should -Be '1.0'
+        @($filter.Attributes) | Should -Contain 'member'
+        @($filter.Attributes) | Should -Contain 'msDS-KeyCredentialLink'
+        @($filter.ExtendedRights) | Should -Contain 'DS-Replication-Get-Changes-All'
+        @($filter.Confidential) | Should -Be @('adsfTestConfidential')
+        @($filter.SkippedSids) | Should -Contain 'S-1-5-18'
+        @($filter.SkippedSids) | Should -Contain ('{0}-512' -f $script:DomainSid)
+        @($records | Where-Object -FilterScript { $_.Type -eq 'ClassDefault' }).Count | Should -Be 8
+    }
+
+    It 'garde les ACE dangereuses et les propriétaires hors Tier 0, sans les ACE des administrateurs' {
+        $records = @(Get-TestRecord -Collection 'permissions' | Where-Object -FilterScript { $_.Type -eq 'Permission' })
+        $byDn = @{}
+        foreach ($record in $records) { $byDn[$record.Data.DistinguishedName] = $record.Data }
+        $root = $byDn[$script:DomainDn]
+        @($root.Aces | Where-Object -FilterScript { $_.Sid -eq ('{0}-1106' -f $script:DomainSid) }).ObjectTypeName |
+            Sort-Object | Should -Be @('DS-Replication-Get-Changes', 'DS-Replication-Get-Changes-All')
+        $admins = $byDn[('CN=Admins,CN=Users,{0}' -f $script:DomainDn)]
+        $admins.DaclProtected | Should -BeTrue
+        @($admins.Aces).Count | Should -Be 1
+        $admins.Aces[0].Sid | Should -Be ('{0}-1402' -f $script:DomainSid)
+        $admins.Aces[0].Rights | Should -Be @('GenericAll')
+        $byDn[('CN=PC042,OU=Postes,OU=Paris,{0}' -f $script:DomainDn)].Owner | Should -Be ('{0}-1106' -f $script:DomainSid)
+        $sync = $byDn[('CN=SRV-SYNC,OU=Lyon,{0}' -f $script:DomainDn)]
+        $sync.Aces[0].ObjectTypeName | Should -Be 'msDS-AllowedToActOnBehalfOfOtherIdentity'
+        $byDn.ContainsKey(('CN=krbtgt,CN=Users,{0}' -f $script:DomainDn)) | Should -BeFalse
+        @($records.Data.Aces | Where-Object -FilterScript { $_.Sid -eq ('{0}-512' -f $script:DomainSid) -or $_.Sid -eq 'S-1-5-18' }) | Should -BeNullOrEmpty
+    }
+
+    It 'relève les indices d''actifs Tier 0 sans conserver la description du compte MSOL_' {
+        $hints = @(Get-TestRecord -Collection 'tier0hints')
+        $byKind = @{}
+        foreach ($hint in $hints) { $byKind[$hint.Data.Kind] = $hint.Data }
+        $byKind['CertificationAuthority'].ServerName | Should -Be 'pki01.corp.exemple.fr'
+        $byKind['EntraConnectAccount'].ServerName | Should -Be 'SRV-SYNC'
+        $byKind['EntraSsoAccount'].PasswordLastSet | Should -Be '2024-03-01T00:00:00.000Z'
+        $text = [System.IO.File]::ReadAllText((Join-Path -Path $script:Snapshot.Path -ChildPath 'tier0hints.ndjson'), $script:Utf8NoBom)
+        $text | Should -Not -Match 'installation identifier'
+    }
 }
 
 Describe 'New-ADSFSnapshot - simulation, sélection et dégradation' {
@@ -284,7 +327,7 @@ Describe 'New-ADSFSnapshot - simulation, sélection et dégradation' {
     It 'limite la collecte aux collections demandées' {
         $null = Open-TestMission -Root (Join-Path -Path $TestDrive -ChildPath 'select')
         $snapshot = New-ADSFSnapshot -Collection 'groups', 'gpos'
-        @($snapshot.Collections | Where-Object -FilterScript { $_.Status -eq 'Skipped' }).Count | Should -Be 10
+        @($snapshot.Collections | Where-Object -FilterScript { $_.Status -eq 'Skipped' }).Count | Should -Be 12
         @(Get-ChildItem -LiteralPath $snapshot.Path -Filter '*.ndjson' | ForEach-Object -Process { $_.Name } | Sort-Object) | Should -Be @('gpos.ndjson', 'groups.ndjson')
         (Test-ADSFSnapshot).Status | Should -Be 'Pass'
         @(Import-ADSFSnapshot | ForEach-Object -Process { $_.Type } | Sort-Object -Unique) | Should -Be @('Group', 'GroupPolicy')
@@ -461,9 +504,9 @@ Describe 'Snapshot de test (Tests/Fixtures/Snapshots)' {
         $result.Status | Should -Be 'Pass'
     }
 
-    It 'couvre les douze collections' {
+    It 'couvre les quatorze collections' {
         $manifest = Import-ADSFSnapshot -Path $script:FixturePath -Manifest
-        @($manifest.Collections | Where-Object -FilterScript { $_.Status -eq 'Collected' }).Count | Should -Be 12
+        @($manifest.Collections | Where-Object -FilterScript { $_.Status -eq 'Collected' }).Count | Should -Be 14
         $manifest.Domain | Should -Be 'corp.exemple.fr'
     }
 }

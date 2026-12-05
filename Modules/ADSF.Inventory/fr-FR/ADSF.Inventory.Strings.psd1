@@ -9,6 +9,7 @@
     DefaultPolicyMissing   = 'Politique de mots de passe par défaut non lue (partie Domain de la topologie non évaluée).'
     MembersIncomplete      = 'Membres du groupe {0} incomplets : {1}'
     SysvolUnreachable      = 'SYSVOL inaccessible : {0}. Hors domaine, ouvrez la session PowerShell avec runas /netonly.'
+    PermissionsUnreadable  = '{0} objet(s) dont le descripteur de sécurité est illisible avec ce compte.'
     SysvolReadErrors       = '{0} fichier(s) ou dossier(s) du SYSVOL illisible(s) ; voir ReadErrors.'
     NoSessionSnapshot      = 'aucun snapshot dans la session ouverte'
 
@@ -40,4 +41,6 @@
     Collection_gpolinks         = 'Liens de GPO de la racine du domaine, des OU et des sites : ordre, activé, appliqué.'
     Collection_sysvol           = 'Partie SYSVOL des GPO : version, GptTmpl.inf, préférences (cpassword signalé, jamais copié), scripts, GPT orphelins.'
     Collection_acls             = 'Propriétaire et DACL en SDDL des objets sensibles : racine, AdminSDHolder, Configuration, Schéma, OU, GPO, objets protégés, identités bien connues.'
+    Collection_permissions      = 'Propriétaire et ACE dangereuses (autorisations et refus) des comptes, groupes, ordinateurs, OU, conteneurs et GPO, GUID des attributs et droits étendus utilisés, descripteurs par défaut du schéma.'
+    Collection_tier0hints       = 'Indices d''actifs Tier 0 hors AD : autorités de certification, comptes Entra Connect et Cloud Sync, compte AZUREADSSOACC, AD FS, Configuration Manager, groupes Exchange.'
 }

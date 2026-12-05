@@ -38,7 +38,7 @@
     [OutputType('ADSF.Snapshot')]
     param(
         [ValidateSet('topology', 'trusts', 'passwordpolicies', 'ous', 'users', 'computers', 'groups', 'serviceaccounts',
-            'gpos', 'gpolinks', 'sysvol', 'acls')]
+            'gpos', 'gpolinks', 'sysvol', 'acls', 'permissions', 'tier0hints')]
         [string[]]$Collection
     )
 
@@ -85,6 +85,7 @@
         Domain                     = [string]$topology.Domain
         DomainDN                   = [string]$topology.DomainDistinguishedName
         DomainSid                  = [string]$topology.DomainSid
+        ForestRootSid              = [string]$topology.ForestRootDomainSid
         ConfigNC                   = [string]$topology.ConfigurationNamingContext
         SchemaNC                   = [string]$topology.SchemaNamingContext
         DomainControllersContainer = [string]$topology.DomainControllersContainer

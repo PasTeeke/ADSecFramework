@@ -32,7 +32,7 @@
         [string]$Path,
 
         [ValidateSet('topology', 'trusts', 'passwordpolicies', 'ous', 'users', 'computers', 'groups', 'serviceaccounts',
-            'gpos', 'gpolinks', 'sysvol', 'acls')]
+            'gpos', 'gpolinks', 'sysvol', 'acls', 'permissions', 'tier0hints')]
         [string[]]$Collection,
 
         [switch]$Manifest,

@@ -30,8 +30,8 @@
                     Type             = 'Hashtable'
                     AllowUnknownKeys = $false
                     Keys             = @{
-                        Name        = @{ Type = 'String'; Required = $true; Pattern = '^[a-z]+$' }
-                        File        = @{ Type = 'String'; Required = $true; Nullable = $true; Pattern = '^[a-z]+\.ndjson$' }
+                        Name        = @{ Type = 'String'; Required = $true; Pattern = '^[a-z][a-z0-9]*$' }
+                        File        = @{ Type = 'String'; Required = $true; Nullable = $true; Pattern = '^[a-z][a-z0-9]*\.ndjson$' }
                         Status      = @{ Type = 'String'; Required = $true; AllowedValues = @('Collected', 'Partial', 'NotEvaluated', 'Skipped') }
                         Cause       = @{ Type = 'String'; Required = $true; Nullable = $true }
                         RecordCount = @{ Type = 'Int'; Required = $true; Min = 0 }

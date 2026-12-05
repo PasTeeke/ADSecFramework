@@ -51,10 +51,13 @@ $script:Collections = @(
     @{ Name = 'gpolinks'; Function = 'Get-ADSFGpoLinkCollectionRecord'; RecordTypes = @('GpoLink') }
     @{ Name = 'sysvol'; Function = 'Get-ADSFSysvolCollectionRecord'; RecordTypes = @('SysvolPolicy') }
     @{ Name = 'acls'; Function = 'Get-ADSFAclCollectionRecord'; RecordTypes = @('Acl') }
+    @{ Name = 'permissions'; Function = 'Get-ADSFPermissionCollectionRecord'; RecordTypes = @('PermissionFilter', 'ClassDefault', 'Permission') }
+    @{ Name = 'tier0hints'; Function = 'Get-ADSFTier0HintCollectionRecord'; RecordTypes = @('Tier0Hint') }
 )
 
 # Conversions partagées avec ADSF.Discovery (même fichier, chargé dans la portée de ce module).
 . (Join-Path -Path (Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'ADSF.Discovery') -ChildPath 'Private') -ChildPath 'ValueConversion.ps1')
+. (Join-Path -Path (Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'ADSF.Discovery') -ChildPath 'Private') -ChildPath 'SddlConversion.ps1')
 
 $privateFiles = @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath 'Private') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
 $publicFiles = @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath 'Public') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)

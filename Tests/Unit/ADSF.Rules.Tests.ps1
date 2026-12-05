@@ -84,7 +84,7 @@ BeforeAll {
         $records.Add([pscustomobject]@{ Type = 'Domain'; Data = $Data.Domain })
         $records.Add([pscustomobject]@{ Type = 'DomainController'; Data = $Data.DomainController })
         $records.Add([pscustomobject]@{ Type = 'PasswordPolicy'; Data = $Data.Policy })
-        $collections = @('topology', 'trusts', 'passwordpolicies', 'ous', 'users', 'computers', 'groups', 'serviceaccounts', 'gpos', 'gpolinks', 'sysvol', 'acls') | ForEach-Object -Process {
+        $collections = @('topology', 'trusts', 'passwordpolicies', 'ous', 'users', 'computers', 'groups', 'serviceaccounts', 'gpos', 'gpolinks', 'sysvol', 'acls', 'permissions', 'tier0hints') | ForEach-Object -Process {
             $status = 'Collected'
             if ($MissingCollection -contains $_) { $status = 'Failed' }
             [pscustomobject]@{ Name = $_; Status = $status; Cause = $null }

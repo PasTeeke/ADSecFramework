@@ -6,7 +6,7 @@
         Type             = 'Hashtable'
         AllowUnknownKeys = $false
         Keys             = @{
-            Type   = @{ Type = 'String'; Required = $true; AllowedValues = @('Forest', 'Domain', 'DomainController', 'Site', 'Trust', 'PasswordPolicy', 'OrganizationalUnit', 'User', 'Computer', 'ServiceAccount', 'Group', 'GroupPolicy', 'GpoLink', 'SysvolPolicy', 'Acl') }
+            Type   = @{ Type = 'String'; Required = $true; AllowedValues = @('Forest', 'Domain', 'DomainController', 'Site', 'Trust', 'PasswordPolicy', 'OrganizationalUnit', 'User', 'Computer', 'ServiceAccount', 'Group', 'GroupPolicy', 'GpoLink', 'SysvolPolicy', 'Acl', 'PermissionFilter', 'ClassDefault', 'Permission', 'Tier0Hint') }
             Id     = @{ Type = 'String'; Required = $true; MinLength = 1 }
             Forest = @{ Type = 'String'; Required = $true; MinLength = 1 }
             Domain = @{ Type = 'String'; Required = $true; MinLength = 1 }
@@ -321,6 +321,54 @@
                 Reason            = @{ Type = 'String'; Nullable = $true; Required = $true }
                 Owner             = @{ Type = 'String'; Nullable = $true; Required = $true }
                 Sddl              = @{ Type = 'String'; Nullable = $true; Required = $true }
+            }
+        }
+        PermissionFilter = @{
+            Type             = 'Hashtable'
+            AllowUnknownKeys = $false
+            Keys             = @{
+                Version        = @{ Type = 'String'; Required = $true }
+                SkippedSids    = @{ Type = 'StringArray'; Required = $true }
+                Attributes     = @{ Type = 'StringArray'; Required = $true }
+                ExtendedRights = @{ Type = 'StringArray'; Required = $true }
+                Confidential   = @{ Type = 'StringArray'; Required = $true }
+                Guids          = @{ Type = 'StringArray'; Required = $true }
+            }
+        }
+        ClassDefault = @{
+            Type             = 'Hashtable'
+            AllowUnknownKeys = $false
+            Keys             = @{
+                Class = @{ Type = 'String'; Required = $true }
+                Guid  = @{ Type = 'String'; Nullable = $true; Required = $true }
+                Aces  = @{ Type = 'Array'; Items = @{ Type = 'Hashtable'; AllowUnknownKeys = $false; Keys = @{ Kind = @{ Type = 'String'; AllowedValues = @('Allow', 'Deny') }; Sid = @{ Type = 'String' }; Mask = @{ Type = 'Any' }; Rights = @{ Type = 'StringArray' }; ObjectType = @{ Type = 'String'; Nullable = $true }; ObjectTypeName = @{ Type = 'String'; Nullable = $true }; InheritedObjectType = @{ Type = 'String'; Nullable = $true }; InheritedObjectTypeName = @{ Type = 'String'; Nullable = $true }; Inherited = @{ Type = 'Bool' }; InheritOnly = @{ Type = 'Bool' }; Inheritable = @{ Type = 'Bool' } } }; Required = $true }
+            }
+        }
+        Permission = @{
+            Type             = 'Hashtable'
+            AllowUnknownKeys = $false
+            Keys             = @{
+                DistinguishedName = @{ Type = 'String'; Nullable = $true; Required = $true }
+                ObjectGuid        = @{ Type = 'String'; Nullable = $true; Required = $true }
+                Sid               = @{ Type = 'String'; Nullable = $true; Required = $true }
+                ObjectClass       = @{ Type = 'String'; Nullable = $true; Required = $true }
+                Owner             = @{ Type = 'String'; Nullable = $true; Required = $true }
+                DaclProtected     = @{ Type = 'Bool'; Required = $true }
+                AceCount          = @{ Type = 'Any'; Required = $true }
+                Aces              = @{ Type = 'Array'; Items = @{ Type = 'Hashtable'; AllowUnknownKeys = $false; Keys = @{ Kind = @{ Type = 'String'; AllowedValues = @('Allow', 'Deny') }; Sid = @{ Type = 'String' }; Mask = @{ Type = 'Any' }; Rights = @{ Type = 'StringArray' }; ObjectType = @{ Type = 'String'; Nullable = $true }; ObjectTypeName = @{ Type = 'String'; Nullable = $true }; InheritedObjectType = @{ Type = 'String'; Nullable = $true }; InheritedObjectTypeName = @{ Type = 'String'; Nullable = $true }; Inherited = @{ Type = 'Bool' }; InheritOnly = @{ Type = 'Bool' }; Inheritable = @{ Type = 'Bool' } } }; Required = $true }
+            }
+        }
+        Tier0Hint = @{
+            Type             = 'Hashtable'
+            AllowUnknownKeys = $false
+            Keys             = @{
+                Kind              = @{ Type = 'String'; Required = $true; AllowedValues = @('CertificationAuthority', 'EntraConnectAccount', 'EntraSsoAccount', 'CloudSyncAccount', 'AdfsContainer', 'ConfigMgrContainer', 'ExchangeGroup') }
+                Name              = @{ Type = 'String'; Nullable = $true; Required = $true }
+                DistinguishedName = @{ Type = 'String'; Nullable = $true; Required = $true }
+                ObjectGuid        = @{ Type = 'String'; Nullable = $true; Required = $true }
+                Sid               = @{ Type = 'String'; Nullable = $true; Required = $true }
+                ServerName        = @{ Type = 'String'; Nullable = $true; Required = $true }
+                PasswordLastSet   = @{ Type = 'String'; Nullable = $true; Required = $true }
             }
         }
     }

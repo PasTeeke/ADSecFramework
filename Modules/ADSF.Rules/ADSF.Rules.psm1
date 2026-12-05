@@ -36,6 +36,7 @@ $script:CatalogPath = Join-Path -Path $script:RulesRoot -ChildPath 'Catalog'
 
 # Conversions partagées avec ADSF.Discovery (tri ordinal, valeurs du snapshot).
 . (Join-Path -Path (Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'ADSF.Discovery') -ChildPath 'Private') -ChildPath 'ValueConversion.ps1')
+. (Join-Path -Path (Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'ADSF.Discovery') -ChildPath 'Private') -ChildPath 'SddlConversion.ps1')
 
 $privateFiles = @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath 'Private') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
 $detectionFiles = @(Get-ChildItem -Path (Join-Path -Path $script:RulesRoot -ChildPath 'Detections') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)

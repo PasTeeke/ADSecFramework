@@ -5,10 +5,38 @@
 # filtres LDAP (&, |, !, égalité, présence) à un petit annuaire en mémoire.
 
 $script:DomainDn = 'DC=corp,DC=exemple,DC=fr'
+$script:DomainSid = 'S-1-5-21-1004336348-1177238915-682003330'
 $script:ConfigNc = 'CN=Configuration,DC=corp,DC=exemple,DC=fr'
 $script:SchemaNc = 'CN=Schema,CN=Configuration,DC=corp,DC=exemple,DC=fr'
 $script:SysvolRoot = '\\corp.exemple.fr\SYSVOL\corp.exemple.fr\Policies'
 $script:Utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
+# GUID du schéma et des droits étendus de l'annuaire simulé. La collecte les lit dans le schéma
+# simulé : les tests ne dépendent pas de leur valeur. adsfTestConfidential est un attribut
+# confidentiel fictif.
+$script:SchemaGuid = @{
+    'member'                                   = [guid]'bf9679c0-0de6-11d0-a285-00aa003049e2'
+    'servicePrincipalName'                     = [guid]'f3a64788-5306-11d1-a9c5-0000f80367c1'
+    'scriptPath'                               = [guid]'bf9679a8-0de6-11d0-a285-00aa003049e2'
+    'gPLink'                                   = [guid]'f30e3bbe-9ff0-11d1-b603-0000f80367c1'
+    'gPCFileSysPath'                           = [guid]'f30e3bc1-9ff0-11d1-b603-0000f80367c1'
+    'msDS-KeyCredentialLink'                   = [guid]'5b47d60f-6090-40b2-9f37-2a4de88f3063'
+    'msDS-AllowedToActOnBehalfOfOtherIdentity' = [guid]'3f78c3e5-f79a-46bd-a0b8-9d18116ddc79'
+    'msLAPS-PasswordExpirationTime'            = [guid]'f2a6ba4b-5ab6-4b4b-9a0a-6c6f2f6f1001'
+    'msDS-GroupMSAMembership'                  = [guid]'888eedd6-ce04-df40-b462-b8a50e41ba38'
+    'adsfTestConfidential'                     = [guid]'0a5f0000-0000-4000-8000-000000000001'
+    'user'                                     = [guid]'bf967aba-0de6-11d0-a285-00aa003049e2'
+    'computer'                                 = [guid]'bf967a86-0de6-11d0-a285-00aa003049e2'
+    'group'                                    = [guid]'bf967a9c-0de6-11d0-a285-00aa003049e2'
+    'organizationalUnit'                       = [guid]'bf967aa5-0de6-11d0-a285-00aa003049e2'
+    'container'                                = [guid]'bf967a8b-0de6-11d0-a285-00aa003049e2'
+    'groupPolicyContainer'                     = [guid]'f30e3bc2-9ff0-11d1-b603-0000f80367c1'
+    'domainDNS'                                = [guid]'19195a5b-6da0-11d0-afd3-00c04fd930c9'
+    'msDS-GroupManagedServiceAccount'          = [guid]'7b8b558a-93a5-4af7-adca-c017e67f1057'
+    'User-Force-Change-Password'               = [guid]'00299570-246d-11d0-a768-00aa006e0529'
+    'DS-Replication-Get-Changes'               = [guid]'1131f6aa-9c07-11d1-f79f-00c04fc2dcd2'
+    'DS-Replication-Get-Changes-All'           = [guid]'1131f6ad-9c07-11d1-f79f-00c04fc2dcd2'
+    'Self-Membership'                          = [guid]'bf9679c0-0de6-11d0-a285-00aa003049e2'
+}
 
 function script:New-TestSecurityDescriptor {
     param([string]$Sddl)
@@ -70,13 +98,29 @@ function script:Test-TestFilter {
         return (-not (Test-TestFilter -Filter $inner.Substring(1) -Object $Object))
     }
     $attribute, $value = $inner -split '=', 2
+    # Règle de correspondance « ET bit à bit » (attribut:1.2.840.113556.1.4.803:=valeur).
+    $bitwise = $false
+    if ($attribute -match '^(?<name>[^:]+):1\.2\.840\.113556\.1\.4\.803:$') {
+        $attribute = $Matches['name']
+        $bitwise = $true
+    }
     $present = $null
     foreach ($key in $Object.Attributes.Keys) {
         if ($key -ieq $attribute) { $present = $Object.Attributes[$key] }
     }
+    # name et cn sont des attributs dans l'annuaire réel : l'objet simulé les porte dans Name.
+    if ($null -eq $present -and ($attribute -ieq 'name' -or $attribute -ieq 'cn')) { $present = $Object.Name }
     if ($null -eq $present) { return $false }
     if ($value -eq '*') { return $true }
     foreach ($item in @($present)) {
+        if ($bitwise) {
+            if (([long]$item -band [long]$value) -eq [long]$value) { return $true }
+            continue
+        }
+        if ($value.Contains('*')) {
+            if ([string]$item -like $value) { return $true }
+            continue
+        }
         if ([string]$item -ieq $value) { return $true }
     }
     return $false
@@ -126,10 +170,13 @@ function script:New-TestDirectory {
                 lockoutDuration = [long]-18000000000; lockOutObservationWindow = [long]-18000000000
                 gPLink = ('[LDAP://cn={0},cn=policies,cn=system,{1};1][LDAP://cn={2},cn=policies,cn=system,{1};2]' -f $gpoParis, $script:DomainDn, $gpoDefault)
                 gPOptions = 0; whenCreated = $created
-                nTSecurityDescriptor = (New-TestSecurityDescriptor -Sddl 'O:BAG:BAD:(A;;RP;;;AU)')
+                nTSecurityDescriptor = (New-TestSecurityDescriptor -Sddl ('O:BAG:BAD:(A;;RP;;;AU)(OA;;CR;1131f6aa-9c07-11d1-f79f-00c04fc2dcd2;;{0}-1106)(OA;;CR;1131f6ad-9c07-11d1-f79f-00c04fc2dcd2;;{0}-1106)(OA;;CR;1131f6ad-9c07-11d1-f79f-00c04fc2dcd2;;{0}-1501)(OA;;CR;1131f6aa-9c07-11d1-f79f-00c04fc2dcd2;;{0}-1501)' -f $sid))
             }))
     $objects.Add((New-TestObject -Dn ('CN=System,{0}' -f $script:DomainDn) -Class 'top', 'container'))
-    $objects.Add((New-TestObject -Dn ('CN=AdminSDHolder,CN=System,{0}' -f $script:DomainDn) -Class 'top', 'container'))
+    $objects.Add((New-TestObject -Dn ('CN=AdminSDHolder,CN=System,{0}' -f $script:DomainDn) -Class 'top', 'container' -Attributes @{
+                nTSecurityDescriptor = (New-TestSecurityDescriptor -Sddl ('O:DAG:DAD:P(A;;GA;;;DA)(A;;GA;;;SY)(A;;GA;;;{0}-1401)' -f $sid))
+            }))
+    $objects.Add((New-TestObject -Dn ('CN=Computers,{0}' -f $script:DomainDn) -Class 'top', 'container'))
     $objects.Add((New-TestObject -Dn ('CN=Policies,CN=System,{0}' -f $script:DomainDn) -Class 'top', 'container'))
     foreach ($gpo in @(@{ Guid = $gpoDefault; Name = 'GPO-Defaut'; Flags = 0; Version = 0x00030005 }, @{ Guid = $gpoDc; Name = 'GPO-DC'; Flags = 1; Version = 0x00000002 }, @{ Guid = $gpoParis; Name = 'GPO-Paris'; Flags = 3; Version = 0 })) {
         $objects.Add((New-TestObject -Dn ('CN={0},CN=Policies,CN=System,{1}' -f $gpo.Guid, $script:DomainDn) -Class 'top', 'container', 'groupPolicyContainer' -Attributes @{
@@ -184,6 +231,7 @@ function script:New-TestDirectory {
                 primaryGroupID = 516; operatingSystem = 'Windows Server 2022 Standard'; operatingSystemVersion = '10.0 (20348)'; whenCreated = $created
             }))
     $objects.Add((New-TestObject -Dn ('CN=PC042,OU=Postes,OU=Paris,{0}' -f $script:DomainDn) -Class $computer -Category 'computer' -Attributes @{
+                nTSecurityDescriptor = (New-TestSecurityDescriptor -Sddl ('O:{0}-1106G:DAD:(A;;GA;;;DA)(A;;GR;;;AU)' -f $sid))
                 objectSid = ('{0}-1201' -f $sid); sAMAccountName = 'PC042$'; dNSHostName = 'pc042.corp.exemple.fr'; userAccountControl = 0x1000
                 primaryGroupID = 515; 'msLAPS-PasswordExpirationTime' = [datetime]::new(2026, 12, 1, 0, 0, 0, [System.DateTimeKind]::Utc).ToFileTimeUtc()
                 'ms-Mcs-AdmPwdExpirationTime' = [long]133000000000000000
@@ -198,9 +246,25 @@ function script:New-TestDirectory {
                 'msDS-GroupMSAMembership' = (New-TestSecurityDescriptor -Sddl 'O:BAD:(A;;0x1;;;S-1-5-21-1004336348-1177238915-682003330-1202)')
             }))
 
+    $objects.Add((New-TestObject -Dn ('CN=MSOL_0a1b2c3d4e5f,CN=Users,{0}' -f $script:DomainDn) -Class $user -Category 'person' -Attributes @{
+                objectSid = ('{0}-1501' -f $sid); sAMAccountName = 'MSOL_0a1b2c3d4e5f'; userAccountControl = 0x10200; primaryGroupID = 513
+                description = 'Account created by Microsoft Azure Active Directory Connect with installation identifier 0a1b2c3d running on computer SRV-SYNC configured to synchronize to tenant exemple.onmicrosoft.com.'
+                pwdLastSet = $pwdLastSet; whenCreated = $created
+            }))
+    $objects.Add((New-TestObject -Dn ('CN=SRV-SYNC,OU=Lyon,{0}' -f $script:DomainDn) -Class $computer -Category 'computer' -Attributes @{
+                objectSid = ('{0}-1502' -f $sid); sAMAccountName = 'SRV-SYNC$'; dNSHostName = 'srv-sync.corp.exemple.fr'; userAccountControl = 0x1000; primaryGroupID = 515
+                operatingSystem = 'Windows Server 2022 Standard'; whenCreated = $created
+                nTSecurityDescriptor = (New-TestSecurityDescriptor -Sddl ('O:DAG:DAD:(A;;GA;;;DA)(A;;GR;;;AU)(OA;;WP;3f78c3e5-f79a-46bd-a0b8-9d18116ddc79;;{0}-1401)' -f $sid))
+            }))
+    $objects.Add((New-TestObject -Dn ('CN=AZUREADSSOACC,CN=Computers,{0}' -f $script:DomainDn) -Class $computer -Category 'computer' -Attributes @{
+                objectSid = ('{0}-1503' -f $sid); sAMAccountName = 'AZUREADSSOACC$'; userAccountControl = 0x1000; primaryGroupID = 515
+                pwdLastSet = [datetime]::new(2024, 3, 1, 0, 0, 0, [System.DateTimeKind]::Utc).ToFileTimeUtc(); whenCreated = $created
+            }))
+
     $groupClass = @('top', 'group')
     $objects.Add((New-TestObject -Dn ('CN=Admins,CN=Users,{0}' -f $script:DomainDn) -Class $groupClass -Category 'group' -Attributes @{
                 objectSid = ('{0}-512' -f $sid); sAMAccountName = 'grp-512'; groupType = -2147483646; adminCount = 1
+                nTSecurityDescriptor = (New-TestSecurityDescriptor -Sddl ('O:DAG:DAD:P(A;;GA;;;DA)(A;;GA;;;SY)(A;;GA;;;{0}-1402)' -f $sid))
                 member = @(('CN=Administrateur,CN=Users,{0}' -f $script:DomainDn), ('CN=svc-sql,OU=Paris,{0}' -f $script:DomainDn))
             }))
     $objects.Add((New-TestObject -Dn ('CN=Builtin544,CN=Builtin,{0}' -f $script:DomainDn) -Class $groupClass -Category 'group' -Attributes @{
@@ -217,8 +281,26 @@ function script:New-TestDirectory {
     $objects.Add((New-TestObject -Dn $script:ConfigNc -Class 'top', 'configuration'))
     $objects.Add((New-TestObject -Dn $script:SchemaNc -Class 'top', 'dMD' -Attributes @{ objectVersion = 88 }))
     foreach ($attribute in @('msDS-KeyCredentialLink', 'msDS-AllowedToActOnBehalfOfOtherIdentity', 'msLAPS-PasswordExpirationTime', 'msDS-GroupMSAMembership')) {
-        $objects.Add((New-TestObject -Dn ('CN={0},{1}' -f $attribute, $script:SchemaNc) -Class 'top', 'attributeSchema' -Attributes @{ lDAPDisplayName = $attribute }))
+        $objects.Add((New-TestObject -Dn ('CN={0},{1}' -f $attribute, $script:SchemaNc) -Class 'top', 'attributeSchema' -Attributes @{ lDAPDisplayName = $attribute; schemaIDGUID = $script:SchemaGuid[$attribute].ToByteArray() }))
     }
+    foreach ($attribute in @('member', 'servicePrincipalName', 'scriptPath', 'gPLink', 'gPCFileSysPath')) {
+        $objects.Add((New-TestObject -Dn ('CN={0},{1}' -f $attribute, $script:SchemaNc) -Class 'top', 'attributeSchema' -Attributes @{ lDAPDisplayName = $attribute; schemaIDGUID = $script:SchemaGuid[$attribute].ToByteArray() }))
+    }
+    $objects.Add((New-TestObject -Dn ('CN=Mot-De-Passe-Confidentiel,{0}' -f $script:SchemaNc) -Class 'top', 'attributeSchema' -Attributes @{ lDAPDisplayName = 'adsfTestConfidential'; schemaIDGUID = $script:SchemaGuid['adsfTestConfidential'].ToByteArray(); searchFlags = 0x88 }))
+    foreach ($class in @('user', 'computer', 'group', 'organizationalUnit', 'container', 'groupPolicyContainer', 'domainDNS', 'msDS-GroupManagedServiceAccount')) {
+        $objects.Add((New-TestObject -Dn ('CN={0},{1}' -f $class, $script:SchemaNc) -Class 'top', 'classSchema' -Attributes @{
+                    lDAPDisplayName = $class; schemaIDGUID = $script:SchemaGuid[$class].ToByteArray()
+                    defaultSecurityDescriptor = 'D:(A;;RPWPCRCCDCLCLORCWOWDSDDTSW;;;DA)(A;;RPLCLORC;;;AU)(OA;;CR;ab721a53-1e2f-11d0-9819-00aa0040529b;;PS)'
+                }))
+    }
+    $rights = 'CN=Extended-Rights,{0}' -f $script:ConfigNc
+    $objects.Add((New-TestObject -Dn $rights -Class 'top', 'container'))
+    foreach ($right in @('User-Force-Change-Password', 'DS-Replication-Get-Changes', 'DS-Replication-Get-Changes-All', 'Self-Membership')) {
+        $objects.Add((New-TestObject -Dn ('CN={0},{1}' -f $right, $rights) -Class 'top', 'controlAccessRight' -Attributes @{ rightsGuid = $script:SchemaGuid[$right].ToString() }))
+    }
+    $pki = 'CN=Enrollment Services,CN=Public Key Services,CN=Services,{0}' -f $script:ConfigNc
+    $objects.Add((New-TestObject -Dn $pki -Class 'top', 'container'))
+    $objects.Add((New-TestObject -Dn ('CN=CORP-CA,{0}' -f $pki) -Class 'top', 'pKIEnrollmentService' -Attributes @{ dNSHostName = 'pki01.corp.exemple.fr' }))
     $directoryService = 'CN=Directory Service,CN=Windows NT,CN=Services,{0}' -f $script:ConfigNc
     $objects.Add((New-TestObject -Dn $directoryService -Class 'top', 'nTDSService' -Attributes @{ dSHeuristics = '00000001'; tombstoneLifetime = 180 }))
     $objects.Add((New-TestObject -Dn ('CN=Optional Features,{0}' -f $directoryService) -Class 'top', 'container'))
