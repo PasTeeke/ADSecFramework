@@ -7,14 +7,17 @@
 #>
 Set-StrictMode -Version Latest
 
-# Ordre de chargement : fondation (lot 0), puis connaissance (lot 1). Les modules des lots
-# suivants s'ajouteront ici.
+# Ordre de chargement : fondation (lot 0), connaissance (lot 1), audit (lot 2). Les modules
+# des lots suivants s'ajouteront ici.
 $script:ADSFModuleOrder = @(
     'ADSF.Logging'
     'ADSF.Configuration'
     'ADSF.Core'
     'ADSF.Discovery'
     'ADSF.Inventory'
+    'ADSF.Rules'
+    'ADSF.Reporting'
+    'ADSF.Audit'
 )
 
 foreach ($moduleName in $script:ADSFModuleOrder) {

@@ -3,6 +3,35 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.0] - 2026-12-05
+
+Lot 2 : audit, selon la note de conception validée, avec un lancement en une seule commande.
+Aucune écriture dans l'annuaire.
+
+### Ajouté
+
+- `ADSF.Rules` : `Get-ADSFRule`, `Invoke-ADSFRuleEvaluation`, `Measure-ADSFScore`,
+  `Test-ADSFRuleCatalog`, `Export-ADSFRuleDocumentation`. Index du snapshot, appartenance
+  effective récursive (groupe principal, principaux étrangers, boucles), lecture des SDDL,
+  dérogations (expirées signalées, refusées par certaines règles), seuils du profil client.
+- Catalogue de 42 règles : PRIV (10), ACC (12), KRB (8), DC (6), GPO (6). Références ANSSI,
+  Microsoft et MITRE vérifiées à la source. Fiches générées dans `docs/Rules`.
+- `ADSF.Reporting` : `Export-ADSFReport`, page HTML autonome (sans script ni ressource externe,
+  valeurs encodées) avec carte des règles par catégorie, et CSV protégé contre les formules.
+- `ADSF.Audit` : `Invoke-ADSFAudit -Client <client>` ouvre la session, prend le snapshot, évalue,
+  écrit le rapport et ferme la session ; `-SnapshotPath` réévalue un snapshot existant.
+  `Get-ADSFAuditResult` relit un audit et contrôle ses empreintes.
+- `Install-ADSecFramework.ps1` : installation du paquet dans les modules PowerShell du poste.
+- `Tests/Lab/Set-ADSFLabFault.ps1` et `Remove-ADSFLabFault.ps1` : défauts volontaires dans un
+  domaine de labo en `.test` (refus de tout autre domaine) et leur retrait.
+- Schémas `Rule` et `Finding` ; codes `ADSF.RULE.001` à `005`, `ADSF.AUD.001` à `004`,
+  `ADSF.REP.001` ; identifiants d'événements 6000 (Rules), 7000 (Audit), 8000 (Reporting).
+
+### Modifié
+
+- Le méta-module exporte les 40 fonctions publiques : elles se chargent sans `Import-Module`.
+- Tests statiques étendus aux dossiers `Rules` et `Tests/Lab`.
+
 ## [0.2.0] - 2026-11-28
 
 Lot 1 : connaissance, selon la note de conception validée le 28 novembre. Aucune règle d'audit

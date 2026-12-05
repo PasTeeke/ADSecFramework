@@ -62,4 +62,19 @@
     'ADSF.INV.002'  = @{ Category = 'ObjectNotFound'; Message = 'Snapshot introuvable : {0}.' }
     'ADSF.INV.003'  = @{ Category = 'SecurityError'; Message = 'Snapshot altéré ou non conforme ''{0}'' : {1}' }
     'ADSF.INV.004'  = @{ Category = 'InvalidData'; Message = 'Manifeste de snapshot illisible ''{0}'' : {1}' }
+
+    # --- ADSF.Rules : catalogue et évaluation ---------------------------------
+    'ADSF.RULE.001' = @{ Category = 'InvalidData'; Message = 'Catalogue de règles non conforme : {0}' }
+    'ADSF.RULE.002' = @{ Category = 'InvalidData'; Message = 'Fiche de règle ignorée ''{0}'' : {1}' }
+    'ADSF.RULE.004' = @{ Category = 'InvalidData'; Message = 'Fichier de dérogations absent ou non conforme ''{0}'' : {1}' }
+    'ADSF.RULE.005' = @{ Category = 'ObjectNotFound'; Message = 'Aucune règle ne correspond à la sélection : {0}.' }
+
+    # --- ADSF.Audit : audit en une commande -----------------------------------
+    'ADSF.AUD.001'  = @{ Category = 'ResourceBusy'; Message = 'Une session est déjà ouverte pour le client ''{0}'' : fermez-la (Exit-ADSFMission) avant d''auditer le client ''{1}''.' }
+    'ADSF.AUD.002'  = @{ Category = 'AuthenticationError'; Message = 'Aucun identifiant fourni : saisissez le compte d''audit, ou utilisez -CurrentUser pour le compte de la session Windows.' }
+    'ADSF.AUD.003'  = @{ Category = 'ObjectNotFound'; Message = 'Résultat d''audit introuvable : ''{0}''.' }
+    'ADSF.AUD.004'  = @{ Category = 'SecurityError'; Message = 'Résultat d''audit altéré ''{0}'' : {1}' }
+
+    # --- ADSF.Reporting : rapports --------------------------------------------
+    'ADSF.REP.001'  = @{ Category = 'WriteError'; Message = 'Écriture du rapport impossible ''{0}'' : {1}' }
 }

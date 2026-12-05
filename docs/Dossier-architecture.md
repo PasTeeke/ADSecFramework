@@ -403,7 +403,7 @@ Les onze attributs demandés par le cahier des charges deviennent des clés du f
            Url = 'https://support.microsoft.com/topic/1ebcda33-720a-4da8-93c1-b0496e1910dc' }
     )
     Applicability     = @{ MinDomainLevel = '2012R2'; Modes = @('Audit', 'Hardening') }
-    Detection         = @{ Level = 'Directory'; Function = 'Test-ADSFKrbServiceAccountAes' }
+    Detection         = @{ Level = 'Directory'; Function = 'Test-ADSFKrbServiceAccountAesKey' }
     Remediation       = @{ Type = 'Plan'; Function = 'New-ADSFKrbAesRemediationPlan'
                            Manual = 'Renseigner AES dans msDS-SupportedEncryptionTypes puis réinitialiser le mot de passe du compte.' }
     Risks             = 'Une application qui n''accepte que RC4 cesse de s''authentifier.'

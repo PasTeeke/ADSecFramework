@@ -56,6 +56,8 @@
                     InactiveDays             = @{ Type = 'Int'; Min = 1; Max = 3650 }
                     KrbtgtPasswordMaxAgeDays = @{ Type = 'Int'; Min = 1; Max = 3650 }
                     AdminPasswordMaxAgeDays  = @{ Type = 'Int'; Min = 1; Max = 3650 }
+                    MaxDomainAdmins          = @{ Type = 'Int'; Min = 1; Max = 1000 }
+                    MinPasswordLength        = @{ Type = 'Int'; Min = 1; Max = 128 }
                 }
             }
             Naming         = @{

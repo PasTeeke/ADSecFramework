@@ -14,6 +14,10 @@ BeforeDiscovery {
             $script:Files.Add(@{ Path = $file.FullName; Name = (Get-ADSFTestRelativePath -Path $file.FullName) })
         }
     }
+    # Fonctions de détection des règles : chargées dans ADSF.Rules, elles ne lisent que le snapshot.
+    foreach ($file in Get-ChildItem -LiteralPath (Join-Path -Path (Join-Path -Path $root -ChildPath 'Rules') -ChildPath 'Detections') -File -Filter '*.ps1') {
+        $script:Files.Add(@{ Path = $file.FullName; Name = (Get-ADSFTestRelativePath -Path $file.FullName) })
+    }
     $script:AccessFiles = @($script:Files | Where-Object -FilterScript { $_.Name -notlike '*/DirectoryAccess.ps1' })
 }
 

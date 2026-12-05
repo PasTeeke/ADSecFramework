@@ -3,7 +3,7 @@
     .SYNOPSIS
         Écrit un événement dans le journal Application de Windows, sous la source ADSecFramework.
     .DESCRIPTION
-        Identifiant = base du module (1000 Core, 2000 Logging, 3000 Configuration, 4000 Discovery, 5000 Inventory, 9000 autres)
+        Identifiant = base du module (1000 Core, 2000 Logging, 3000 Configuration, 4000 Discovery, 5000 Inventory, 6000 Rules, 7000 Audit, 8000 Reporting, 9000 autres)
         + 1 pour Information, 2 pour Avertissement, 3 pour Erreur.
         Une erreur d'écriture désactive le journal Windows pour la session, sans interrompre le traitement.
     #>

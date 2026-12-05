@@ -65,7 +65,7 @@ $script:Utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList 
 $script:OnWindows = ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT)
 $script:IntegrityFiles = @('ADSecFramework.cat', 'ADSecFramework.sha256')
 # Contenu livré : le reste du dépôt (Build, Tests, out) n'entre pas dans le paquet.
-$script:PackageItems = @('ADSecFramework.psd1', 'ADSecFramework.psm1', 'Modules', 'Config', 'README.md', 'CHANGELOG.md')
+$script:PackageItems = @('ADSecFramework.psd1', 'ADSecFramework.psm1', 'Install-ADSecFramework.ps1', 'Modules', 'Rules', 'Config', 'README.md', 'CHANGELOG.md')
 $script:BuildInfo = [ordered]@{
     Version     = $script:Version
     BuiltAt     = [System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [System.Globalization.CultureInfo]::InvariantCulture)
@@ -160,8 +160,11 @@ function Invoke-BuildAnalyze {
     $targets = @(
         (Join-Path -Path $script:Root -ChildPath 'ADSecFramework.psm1')
         (Join-Path -Path $script:Root -ChildPath 'ADSecFramework.psd1')
+        (Join-Path -Path $script:Root -ChildPath 'Install-ADSecFramework.ps1')
         (Join-Path -Path $script:Root -ChildPath 'Modules')
+        (Join-Path -Path $script:Root -ChildPath 'Rules')
         (Join-Path -Path $script:Root -ChildPath 'Build')
+        (Join-Path -Path (Join-Path -Path $script:Root -ChildPath 'Tests') -ChildPath 'Lab')
     )
     $results = [System.Collections.Generic.List[object]]::new()
     foreach ($target in $targets) {

@@ -135,6 +135,10 @@ Describe 'Qualité du code (règles PSScriptAnalyzer reproduites)' {
             if ($block.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
                 $owner = $block.Parent.Name
             }
+            # Comme PSScriptAnalyzer : une suppression explicite, justifiée, est respectée.
+            if ((Get-Suppression -ParamBlock $block.ParamBlock) -contains 'PSReviewUnusedParameter') {
+                continue
+            }
             $variables = @($block.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] }, $true))
             foreach ($parameter in $block.ParamBlock.Parameters) {
                 $name = $parameter.Name.VariablePath.UserPath

@@ -34,6 +34,8 @@ $script:DefaultThresholds = [ordered]@{
     InactiveDays             = 90
     KrbtgtPasswordMaxAgeDays = 180
     AdminPasswordMaxAgeDays  = 365
+    MaxDomainAdmins          = 10
+    MinPasswordLength        = 12
 }
 $script:DefaultRetentionDays = 90
 

@@ -14,7 +14,8 @@
         Table déjà chargée à valider, à la place d'un fichier.
     .PARAMETER Kind
         Type de fichier : Settings, ClientProfile, TierModel, Exceptions, SnapshotManifest
-        (manifeste d'un snapshot) ou SnapshotRecord (une ligne d'un fichier de snapshot).
+        (manifeste d'un snapshot), SnapshotRecord (une ligne d'un fichier de snapshot), Rule (fiche
+        de règle d'audit) ou Finding (constat d'audit).
     .EXAMPLE
         Test-ADSFConfiguration -Path .\Config\Profiles\Exemple.psd1 -Kind ClientProfile
     .EXAMPLE
@@ -33,7 +34,7 @@
         [System.Collections.IDictionary]$Data,
 
         [Parameter(Mandatory)]
-        [ValidateSet('Settings', 'ClientProfile', 'TierModel', 'Exceptions', 'SnapshotManifest', 'SnapshotRecord')]
+        [ValidateSet('Settings', 'ClientProfile', 'TierModel', 'Exceptions', 'SnapshotManifest', 'SnapshotRecord', 'Rule', 'Finding')]
         [string]$Kind
     )
 

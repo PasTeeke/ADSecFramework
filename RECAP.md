@@ -137,3 +137,23 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   PowerShell 7 sur Windows, contre-essai LeastPrivilege avec un compte admin, groupes de plus de
   5 000 membres, temps de Test-ADSFSnapshot sur un AD peuplé.
 - Prochaine étape : note de conception du lot 2 (Rules, Audit, Reporting ; PRIV, ACC, KRB, DC, GPO).
+
+## Lot 2 livré (05/12/2026) : version 0.3.0
+- Note de conception validée avec une demande : lancer l'audit par une seule commande.
+  `Invoke-ADSFAudit -Client <client>` gère la session (invite du compte, Enter-ADSFMission,
+  Exit-ADSFMission) ; `Install-ADSecFramework.ps1` installe le paquet une fois par poste.
+- Modules : ADSF.Rules, ADSF.Reporting, ADSF.Audit. Catalogue de 42 règles (PRIV, ACC, KRB, DC,
+  GPO) et fiches générées dans docs/Rules.
+- Écarts à la note : 42 règles au lieu de 38 (ajout d'ACC-010, ACC-011, ACC-012, PRIV-010) ;
+  PRIV-009 couvre tous les comptes privilégiés (seuil AdminPasswordMaxAgeDays) ; DC-002 signale
+  tout DC à moins de EndOfSupportWarningDays (365) jours de la fin du support étendu ; KRB-003
+  couvre la délégation contrainte vers un service de DC, avec ou sans transition de protocole ;
+  ACC-008 ne regarde que Anonyme et Tout le monde ; ACC-011, ACC-012, KRB-005 et KRB-007 sont
+  Critiques. DC-004, DC-005 et DC-006 sont des contrôles d'hôte : Non évalués à ce lot.
+- Rapport HTML refait (carte des règles par catégorie, chiffres clés, écarts avec remédiation),
+  vérifié par capture d'écran sur bureau et mobile.
+- Tests : build complet vert sous PowerShell 7.4.6 (Linux). Non exécutés : Windows PowerShell 5.1,
+  labo AD, scripts Tests/Lab (jamais lancés).
+- À vérifier au labo : `Invoke-ADSFAudit -Client Labo` de bout en bout, puis avec les défauts de
+  Set-ADSFLabFault.ps1 (chaque défaut doit sortir en écart), puis Remove-ADSFLabFault.ps1.
+- Prochaine étape : note de conception du lot suivant.

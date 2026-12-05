@@ -11,7 +11,7 @@ $script:SavedWarningPreference = $null
 
 # Modules qui ne doivent jamais écrire dans l'annuaire ni dans les GPO.
 # Seul ADSF.Plan (lot ultérieur) appliquera les plans approuvés.
-$script:ReadOnlyModules = @('ADSF.Logging', 'ADSF.Configuration', 'ADSF.Core', 'ADSF.Discovery', 'ADSF.Inventory')
+$script:ReadOnlyModules = @('ADSF.Logging', 'ADSF.Configuration', 'ADSF.Core', 'ADSF.Discovery', 'ADSF.Inventory', 'ADSF.Rules', 'ADSF.Reporting', 'ADSF.Audit')
 
 function Disable-ADSFTestWarning {
     <#
@@ -70,7 +70,7 @@ function Get-ADSFTestSourceFile {
     .SYNOPSIS
         Fichiers PowerShell du dépôt.
     .PARAMETER Scope
-        Product : fichiers livrés (racine, Modules, Config).
+        Product : fichiers livrés (racine, Modules, Rules, Config).
         All     : fichiers livrés, Build et Tests.
     .PARAMETER Extension
         Extensions à retenir.
@@ -84,7 +84,7 @@ function Get-ADSFTestSourceFile {
         [string[]]$Extension = @('.ps1', '.psm1', '.psd1')
     )
 
-    $folders = @('Modules', 'Config')
+    $folders = @('Modules', 'Rules', 'Config')
     if ($Scope -eq 'All') {
         $folders += @('Build', 'Tests')
     }

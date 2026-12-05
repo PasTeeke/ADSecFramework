@@ -3,9 +3,9 @@
 Framework PowerShell modulaire d'administration, de sécurisation, de tiering et d'audit
 Active Directory, conçu pour un prestataire qui intervient chez plusieurs clients.
 
-**Version 0.2.0 : lots 0 (fondations) et 1 (connaissance).** Cette version lit l'annuaire et
-le SYSVOL et en écrit un snapshot, sans règle d'audit, sans rapport et sans aucune
-modification. Modules livrés :
+**Version 0.3.0 : lots 0 (fondations), 1 (connaissance) et 2 (audit).** Cette version lit
+l'annuaire et le SYSVOL, en écrit un snapshot, l'évalue avec 42 règles et produit un rapport.
+Elle ne modifie rien dans l'annuaire. Modules livrés :
 
 | Module | Rôle |
 |---|---|
@@ -14,9 +14,12 @@ modification. Modules livrés :
 | `ADSF.Core` | Sessions de mission et contrôles avant opération, résolution des identités par SID, machine d'exécution, intégrité du framework, modèle de plan, purge des données de mission |
 | `ADSF.Discovery` | Topologie : forêt, domaine, DC et leur version de Windows Server, niveaux fonctionnels, FSMO, sites, approbations, schéma |
 | `ADSF.Inventory` | Snapshot : objets, ACL des objets sensibles, GPO et SYSVOL, un fichier NDJSON par collection, manifeste haché, contrôle et relecture |
+| `ADSF.Rules` | Catalogue de 42 règles (`Rules\Catalog`), fonctions de détection (`Rules\Detections`), moteur d'évaluation, dérogations, scores, fiches générées (`docs\Rules`) |
+| `ADSF.Reporting` | Rapport HTML autonome et constats au format CSV |
+| `ADSF.Audit` | `Invoke-ADSFAudit` : session, snapshot, évaluation et rapport en une commande ; `Get-ADSFAuditResult` |
 
-Aucun de ces cinq modules n'écrit dans l'annuaire : leurs accès AD sont en lecture seule, et
-un test statique le vérifie à chaque build.
+Aucun de ces modules n'écrit dans l'annuaire : leurs accès AD sont en lecture seule, et un
+test statique le vérifie à chaque build.
 
 ## Prérequis
 
@@ -30,33 +33,85 @@ un test statique le vérifie à chaque build.
 
 ## Installation
 
+Une seule fois par poste d'audit.
+
 1. Vérifiez l'empreinte de l'archive avec celle du fichier `.zip.sha256` livré à côté :
 
    ```powershell
-   (Get-FileHash .\ADSecFramework-0.2.0.zip -Algorithm SHA256).Hash.ToLower()
-   Get-Content .\ADSecFramework-0.2.0.zip.sha256
+   (Get-FileHash .\ADSecFramework-0.3.0.zip -Algorithm SHA256).Hash.ToLower()
    ```
 
-2. Débloquez l'archive téléchargée **avant** de l'extraire, sinon Windows marque chaque
-   script comme venant d'Internet :
+2. Débloquez puis décompressez l'archive, où vous voulez :
 
    ```powershell
-   Unblock-File .\ADSecFramework-0.2.0.zip
-   Expand-Archive .\ADSecFramework-0.2.0.zip -DestinationPath "$HOME\Documents\WindowsPowerShell\Modules"
+   Unblock-File .\ADSecFramework-0.3.0.zip
    ```
-
-3. Importez le module et contrôlez son intégrité :
 
    ```powershell
-   Import-Module ADSecFramework
-   Test-ADSFIntegrity
+   Expand-Archive .\ADSecFramework-0.3.0.zip -DestinationPath .\ADSecFramework-0.3.0
    ```
 
-   `Test-ADSFIntegrity` vérifie le catalogue `ADSecFramework.cat` sous Windows, sinon le
-   manifeste `ADSecFramework.sha256`. Tout fichier modifié, ajouté ou supprimé est signalé.
-   Ne placez donc ni profil ni donnée de mission dans le dossier du framework.
+3. Dans une console PowerShell élevée, lancez l'installeur depuis le dossier décompressé :
 
-## Démarrage rapide
+   ```powershell
+   .\ADSecFramework-0.3.0\ADSecFramework\Install-ADSecFramework.ps1
+   ```
+
+   Il copie le paquet tel quel dans `%ProgramFiles%\WindowsPowerShell\Modules` (ou, avec
+   `-Scope CurrentUser`, dans les modules de l'utilisateur, sans élévation), débloque les
+   fichiers et crée `%ProgramData%\ADSecFramework\Profiles`. Les commandes sont ensuite
+   disponibles dans toute nouvelle console, sans `Import-Module`.
+
+`Test-ADSFIntegrity` vérifie le catalogue `ADSecFramework.cat` sous Windows, sinon le manifeste
+`ADSecFramework.sha256`. Tout fichier modifié, ajouté ou supprimé est signalé. Ne placez donc ni
+profil ni donnée de mission dans le dossier du framework.
+
+## Audit en une commande
+
+```powershell
+Invoke-ADSFAudit -Client ClientA
+```
+
+La commande demande le compte d'audit, ouvre la session de mission (les huit contrôles
+d'`Enter-ADSFMission`), prend le snapshot, évalue les règles, écrit le rapport puis ferme la
+session. Elle affiche à la fin le score et le chemin du rapport. Options utiles :
+`-CurrentUser` (compte de la console, sans invite), `-Server` (DC à interroger),
+`-ExceptionsPath` (dérogations, par défaut celles du profil), `-Rule` (sous-ensemble de règles).
+Pour réévaluer un snapshot déjà pris, sans annuaire :
+`Invoke-ADSFAudit -SnapshotPath <dossier du snapshot>`.
+
+Résultat dans `<RunId>\Audit\<AuditId>\` :
+
+| Fichier | Contenu |
+|---|---|
+| `report.html` | Rapport autonome : carte des règles par catégorie, chiffres clés, écarts à traiter avec remédiation, risques et objets concernés, liste des constats |
+| `findings.csv` | Une ligne par objet en écart (séparateur `;`, UTF-8 avec BOM) ; les valeurs qu'un tableur prendrait pour une formule sont neutralisées |
+| `findings.json`, `summary.json` | Constats et scores, pour les lots suivants |
+| `manifest.json` | Empreintes SHA-256 des fichiers, du snapshot et du catalogue de règles |
+
+`Get-ADSFAuditResult -Path <dossier>` relit un audit et refuse un fichier modifié (`ADSF.AUD.004`).
+
+### Règles et scores
+
+42 règles en cinq catégories : comptes et groupes privilégiés (PRIV), comptes (ACC), Kerberos
+et délégation (KRB), contrôleurs de domaine (DC), stratégies de groupe (GPO). Chaque règle a sa
+fiche dans `docs\Rules\`, générée depuis le catalogue par `Export-ADSFRuleDocumentation` :
+gravité, références vérifiées (points de contrôle ANSSI, cycle de vie Microsoft, MITRE ATT&CK),
+remédiation, risques et prérequis d'observation.
+
+- Statut d'un constat : Conforme, Non conforme, Dérogation, Non applicable, Non évalué (donnée
+  absente ou règle qui demande un contrôle sur l'hôte).
+- Points par règle en écart : Critique 40, Élevée 15, Moyenne 5, Faible 1. Score d'une catégorie
+  plafonné à 100 ; le score global est celui de la catégorie la plus exposée.
+- Niveau ANSSI estimé : plus petit niveau des points de contrôle ANSSI rattachés aux règles en
+  écart. C'est une estimation ADSF, pas une note ADS de l'ANSSI.
+- Dérogations : fichier `Config\Exceptions.Example.psd1` ; une dérogation expirée est sans effet
+  et signalée ; certaines règles critiques n'en acceptent pas.
+- Seuils (jours d'inactivité, âge des mots de passe...) : rubrique `Thresholds` du profil client.
+
+## Étape par étape
+
+`Invoke-ADSFAudit` enchaîne ces étapes ; elles restent utilisables une à une.
 
 ### 1. Paramètres globaux
 
@@ -255,12 +310,20 @@ Modules\ADSF.Configuration\      paramètres, profils, schémas (Schemas\), vale
 Modules\ADSF.Core\               sessions, contrôles, identités, intégrité, plans, purge
 Modules\ADSF.Discovery\          topologie ; Private\ValueConversion.ps1 est partagé avec Inventory
 Modules\ADSF.Inventory\          collections, SYSVOL, écriture, contrôle et relecture du snapshot
+Modules\ADSF.Rules\              moteur d'évaluation, index du snapshot, SDDL, appartenance récursive, scores
+Modules\ADSF.Reporting\          rapport HTML et CSV
+Modules\ADSF.Audit\              Invoke-ADSFAudit, Get-ADSFAuditResult
+Rules\Catalog\<catégorie>\       fiches de règles (une .psd1 par règle)
+Rules\Detections\                fonctions de détection, un fichier par catégorie
+Install-ADSecFramework.ps1       installeur du poste d'audit
+docs\Rules\                      fiches des règles générées (ne pas modifier à la main)
 Config\                          exemples de paramètres, de profil et de dérogations
 Build\                           script de build et paramètres PSScriptAnalyzer
 Tests\Static\                    encodage, compatibilité 5.1, alias, lecture seule, manifestes, aide, qualité
-Tests\Unit\                      tests unitaires des cinq modules
+Tests\Unit\                      tests unitaires des modules
 Tests\Helpers\                   fonctions de test, annuaire et SYSVOL simulés
 Tests\Fixtures\Snapshots\        snapshot de test pour les règles du lot 2
+Tests\Lab\                       défauts volontaires pour un labo .test, et leur retrait
 ```
 
 Les codes d'erreur et leurs messages sont dans `Modules\ADSF.Logging\Data\ErrorCodes.psd1`.
