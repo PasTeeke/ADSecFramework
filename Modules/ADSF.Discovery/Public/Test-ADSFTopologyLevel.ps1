@@ -31,7 +31,14 @@
     )
 
     if ($null -eq $Topology) {
-        $Topology = Get-ADSFTopology
+        # Une erreur levée par une autre fonction ne termine que l'instruction appelante :
+        # elle est relancée ici pour arrêter aussi cette fonction.
+        try {
+            $Topology = Get-ADSFTopology
+        }
+        catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
     }
 
     $errors = [System.Collections.Generic.List[object]]::new()

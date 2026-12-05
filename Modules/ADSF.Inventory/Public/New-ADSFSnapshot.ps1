@@ -68,7 +68,13 @@
             ScopeOUs    = $scopeOUs
         })
 
-    $topology = Get-ADSFTopology -Context $context
+    # Sans try, une erreur levée par Get-ADSFTopology ne terminerait que cette instruction.
+    try {
+        $topology = Get-ADSFTopology -Context $context
+    }
+    catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $schemaAttributes = @{}
     foreach ($name in @($topology.SchemaAttributes)) {
         $schemaAttributes[[string]$name] = $true

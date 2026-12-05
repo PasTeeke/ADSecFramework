@@ -45,10 +45,19 @@
         $record = New-ADSFErrorRecord -Code 'ADSF.INV.002' -MessageData @($script:Strings.NoSessionSnapshot)
         $PSCmdlet.ThrowTerminatingError($record)
     }
-    $content = Read-ADSFSnapshotManifest -Path $manifestPath
+    # Sans try, une erreur levée par une autre fonction ne terminerait que l'instruction.
+    try {
+        $content = Read-ADSFSnapshotManifest -Path $manifestPath
+        $check = $null
+        if (-not $SkipIntegrityCheck) {
+            $check = Test-ADSFSnapshot -Path $manifestPath
+        }
+    }
+    catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     if (-not $SkipIntegrityCheck) {
-        $check = Test-ADSFSnapshot -Path $manifestPath
         if ($check.Status -eq 'Fail') {
             $details = @($check.Errors | Select-Object -First 5 | ForEach-Object -Process { $_.Message }) -join ' '
             $record = New-ADSFErrorRecord -Code 'ADSF.INV.003' -MessageData @($manifestPath, $details) -TargetObject $check

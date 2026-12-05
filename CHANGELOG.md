@@ -43,6 +43,12 @@ ni écriture dans l'annuaire.
 - PSScriptAnalyzer : noms au singulier (`ConvertFrom-ADSFSidByteArray`,
   `ConvertFrom-ADSFSysvolByteArray`) et paramètres du script de build signalés à tort.
 
+- Propagation des erreurs dans une console : une erreur levée par une fonction appelée ne
+  terminait que l'instruction, et `Test-ADSFTopologyLevel`, `New-ADSFSnapshot`,
+  `Test-ADSFSnapshot` et `Import-ADSFSnapshot` continuaient avec des valeurs nulles (erreurs en
+  cascade, vues au premier essai sur labo). Erreur relancée ; test dans un runspace séparé,
+  hors bloc try.
+
 ### Retiré
 
 - `ADSF.Collect`, livré le même jour sans note de conception, remplacé par Discovery et

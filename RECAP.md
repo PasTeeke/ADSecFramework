@@ -116,3 +116,8 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   de `Get-ChildItem -LiteralPath ... -Include`, ignoré sous 5.1. Corrigé, avec un test statique.
   PSScriptAnalyzer 1.23.0 désormais lancé aussi côté Linux (installé depuis GitHub) : aucun résultat
   bloquant. Il a planté une fois (« Object reference not set ») puis est passé : relancer si besoin.
+- Build Windows PowerShell 5.1 vert sur la machine de labo (Pester 6.3.0, PSScriptAnalyzer 1.25.0,
+  catalogue Windows créé). Premier essai sur domaine : Enter-ADSFMission refusé (ADSF.CORE.002,
+  identifiants rejetés ou domaine introuvable, côté labo) ; il a révélé des erreurs en cascade dans
+  les fonctions du lot 1 appelées sans session. Corrigé (try/catch et relance), avec le test
+  Tests/Unit/ErrorPropagation.Tests.ps1 qui exécute les appels hors bloc try, comme une console.

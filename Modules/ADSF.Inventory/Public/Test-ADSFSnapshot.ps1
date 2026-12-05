@@ -38,7 +38,13 @@
         $record = New-ADSFErrorRecord -Code 'ADSF.INV.002' -MessageData @($script:Strings.NoSessionSnapshot)
         $PSCmdlet.ThrowTerminatingError($record)
     }
-    $manifest = Read-ADSFSnapshotManifest -Path $manifestPath
+    # Sans try, une erreur levée par une autre fonction ne terminerait que l'instruction.
+    try {
+        $manifest = Read-ADSFSnapshotManifest -Path $manifestPath
+    }
+    catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $folder = Split-Path -Path $manifestPath -Parent
     $code = 'ADSF.INV.003'
     $errors = [System.Collections.Generic.List[object]]::new()
@@ -126,7 +132,12 @@
 
     $manifestSha256 = Get-ADSFFileSha256 -Path $manifestPath
     if ($PSBoundParameters.ContainsKey('LogPath')) {
-        $logCheck = Test-ADSFLogIntegrity -Path $LogPath
+        try {
+            $logCheck = Test-ADSFLogIntegrity -Path $LogPath
+        }
+        catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
         if ($logCheck.Status -eq 'Fail') {
             $errors.Add((New-ADSFValidationIssue -Path 'Log' -Message ($script:Strings.ReasonLogBroken -f $logCheck.Message) -Code $code))
         }
