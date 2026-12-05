@@ -95,7 +95,20 @@ Describe 'New-ADSFSnapshot - snapshot complet' {
         $counts['gpos'] | Should -Be 3
         $counts['gpolinks'] | Should -Be 4
         $counts['sysvol'] | Should -Be 4
-        (Get-TestEntry -Snapshot $script:Snapshot -Name 'topology').RecordTypes['DomainController'] | Should -Be 1
+        (Get-TestEntry -Snapshot $script:Snapshot -Name 'topology').RecordTypes.DomainController | Should -Be 1
+    }
+
+    It 'renvoie des collections affichables et comparables, comme le manifeste relu' {
+        foreach ($entry in $script:Snapshot.Collections) {
+            $entry | Should -BeOfType [pscustomobject]
+            $entry.PSObject.TypeNames[0] | Should -Be 'ADSF.SnapshotCollection'
+            @($entry.PSObject.Properties.Name) | Should -Be @('Name', 'File', 'Status', 'Cause', 'RecordCount', 'RecordTypes', 'DurationMs', 'Sha256')
+        }
+        $altered = @($script:Snapshot.Collections | ForEach-Object -Process { [pscustomobject]@{ Name = $_.Name; Sha256 = $_.Sha256 } })
+        $altered[0].Sha256 = '0' * 64
+        @(Compare-Object -ReferenceObject $script:Snapshot.Collections -DifferenceObject $altered -Property Name, Sha256).Count | Should -Be 2
+        $relu = Import-ADSFSnapshot -Path $script:Snapshot.Path -Manifest
+        @(Compare-Object -ReferenceObject $script:Snapshot.Collections -DifferenceObject @($relu.Collections) -Property Name, Status, RecordCount, Sha256) | Should -BeNullOrEmpty
     }
 
     It 'écrit des lignes triées, en UTF-8 sans BOM, avec forêt et domaine' {

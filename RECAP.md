@@ -121,3 +121,9 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   identifiants rejetés ou domaine introuvable, côté labo) ; il a révélé des erreurs en cascade dans
   les fonctions du lot 1 appelées sans session. Corrigé (try/catch et relance), avec le test
   Tests/Unit/ErrorPropagation.Tests.ps1 qui exécute les appels hors bloc try, comme une console.
+- Premier essai complet sur labo (05/12/2026, lab.adsf.test, DC Windows Server, 5.1) : session ouverte
+  (8 contrôles, intégrité Pass via catalogue), topologie lue en entier, Test-ADSFTopologyLevel Pass,
+  deux snapshots, Test-ADSFSnapshot -LogPath Pass (116 enregistrements), Exit-ADSFMission avec
+  archive. Reste ouvert : avertissement LeastPrivilege « compte LAB\audit introuvable » alors que le
+  compte existe (bug probable de Get-ADSFDirectoryAccount, lot 0, diagnostic demandé) ; comparaison
+  des empreintes des deux snapshots à refaire (Collections renvoyées en dictionnaires, corrigé).

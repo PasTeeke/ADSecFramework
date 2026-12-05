@@ -49,6 +49,10 @@ ni écriture dans l'annuaire.
   cascade, vues au premier essai sur labo). Erreur relancée ; test dans un runspace séparé,
   hors bloc try.
 
+- `New-ADSFSnapshot` renvoyait ses collections sous forme de dictionnaires : tableau illisible et
+  `Compare-Object -Property` sans effet (vu sur labo). Ce sont désormais des objets
+  `ADSF.SnapshotCollection`, comme dans le manifeste relu.
+
 ### Retiré
 
 - `ADSF.Collect`, livré le même jour sans note de conception, remplacé par Discovery et

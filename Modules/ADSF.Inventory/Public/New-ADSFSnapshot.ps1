@@ -201,7 +201,15 @@
             ManifestSha256 = $manifestSha256
         })
 
+    # Objets plutôt que dictionnaires : affichage en tableau, Compare-Object -Property et accès
+    # identiques à ceux du manifeste relu par Import-ADSFSnapshot -Manifest.
     $result = [pscustomobject]$manifest
+    $result.Collections = @($results | ForEach-Object -Process {
+            $item = [pscustomobject]$_
+            $item.RecordTypes = [pscustomobject]$_.RecordTypes
+            $item.PSObject.TypeNames.Insert(0, 'ADSF.SnapshotCollection')
+            $item
+        })
     $result.PSObject.TypeNames.Insert(0, 'ADSF.Snapshot')
     $result | Add-Member -MemberType NoteProperty -Name 'Path' -Value $snapshotPath
     $result | Add-Member -MemberType NoteProperty -Name 'ManifestPath' -Value $manifestPath
