@@ -202,3 +202,10 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   chaque objet, absentes de l'annuaire de test. Filtre 1.2 : SELF, CREATOR OWNER et CREATOR GROUP écartés.
   Restent les vraies délégations héritées (ForceChangePassword sur ~3 200 comptes), recopiées objet par
   objet : piste suivante, garder les ACE héritables sur l'OU au lieu de chaque objet.
+- Mesure 0.4.2 au labo peuplé (5.1) : audit complet 451 s pour ~6 500 objets (permissions 5 554 enregistrements
+  en 111 s, users 100 s, computers 21 s, groups 13 s, évaluation ~200 s). Durée jugée acceptable par
+  l'utilisateur : lot 3a clos à la version 0.4.2.
+- Pistes de performance gardées pour plus tard, non engagées : collecte en LDAP direct (DirectorySearcher) au
+  lieu de Get-ADObject (~15 à 20 ms par objet au labo) ; ACE héritées gardées une fois sur l'OU au lieu de
+  chaque objet (touche au graphe).
+- Prochaine étape : note de conception du lot 3b (collecte niveau hôte : DC, PKI, RC4 et NTLM).
