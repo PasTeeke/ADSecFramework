@@ -162,3 +162,9 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   dans le nouveau dossier des profils. Suites : message de CFG.005 qui donne la commande de
   création ; affichage de fin d'audit réduit à l'essentiel ; dernier snapshot choisi par date du
   manifeste (deux snapshots dans la même seconde). Reste : contrôle du rapport, défauts de labo.
+- Défauts de labo (05/12/2026) : Set-ADSFLabFault.ps1 posé, 13 défauts attendus. 12 détectés du premier
+  coup ; KRB-003 manqué à cause du script (nom du DC écrit comme nom de type .NET, collection passée à
+  -f). Script corrigé ; après correction de l'attribut, 21 écarts et score 100 comme attendu. Lot 2
+  validé sur labo sous Windows PowerShell 5.1. Note : la GPO à cpassword sort aussi « vide » (GPO-003),
+  car le script écrit dans SYSVOL sans incrémenter la version ; à reprendre au lot 3.
+- Prochaine étape : note de conception du lot 3a (graphe de contrôle, catégories ACL, TIER, HYB).
