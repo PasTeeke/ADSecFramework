@@ -92,11 +92,11 @@ function Write-BuildStep {
         [Parameter(Mandatory)]
         [string]$Message,
 
-        [ValidateSet('Step', 'Ok', 'Warn', 'Fail')]
+        [ValidateSet('Step', 'Ok', 'Info', 'Warn', 'Fail')]
         [string]$Kind = 'Step'
     )
-    $colors = @{ Step = 'Cyan'; Ok = 'Green'; Warn = 'Yellow'; Fail = 'Red' }
-    $prefix = @{ Step = '==>'; Ok = ' OK'; Warn = ' !!'; Fail = ' KO' }
+    $colors = @{ Step = 'Cyan'; Ok = 'Green'; Info = 'Gray'; Warn = 'Yellow'; Fail = 'Red' }
+    $prefix = @{ Step = '==>'; Ok = ' OK'; Info = ' ..'; Warn = ' !!'; Fail = ' KO' }
     Write-Host -Object ('{0} {1}' -f $prefix[$Kind], $Message) -ForegroundColor $colors[$Kind]
 }
 
@@ -225,6 +225,7 @@ function Invoke-BuildTest {
     $configuration.TestResult.OutputFormat = 'NUnitXml'
     $configuration.TestResult.OutputPath = Join-Path -Path $script:Out -ChildPath 'TestResults.xml'
     $configuration.Output.Verbosity = 'Normal'
+    Write-BuildStep -Kind 'Info' -Message 'Les lignes « WhatIf » affichées pendant les tests sont attendues : elles prouvent qu''une simulation ne crée ni ne supprime rien.'
     $result = Invoke-Pester -Configuration $configuration
 
     $script:BuildInfo['Tests'] = 'Pester {0} : {1} réussi(s), {2} échoué(s), {3} ignoré(s)' -f $pester.Version, $result.PassedCount, $result.FailedCount, $result.SkippedCount

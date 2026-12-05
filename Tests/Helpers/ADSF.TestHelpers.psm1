@@ -7,10 +7,41 @@ Set-StrictMode -Version Latest
 
 $script:RepositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
 $script:Utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
+$script:SavedWarningPreference = $null
 
 # Modules qui ne doivent jamais écrire dans l'annuaire ni dans les GPO.
 # Seul ADSF.Plan (lot ultérieur) appliquera les plans approuvés.
 $script:ReadOnlyModules = @('ADSF.Logging', 'ADSF.Configuration', 'ADSF.Core', 'ADSF.Discovery', 'ADSF.Inventory')
+
+function Disable-ADSFTestWarning {
+    <#
+    .SYNOPSIS
+        Masque les avertissements pendant les tests unitaires.
+    .DESCRIPTION
+        Les tests jouent exprès des situations qui produisent des avertissements (intégrité non
+        vérifiable, compte sans privilège, machine non approuvée) : affichés, ils font croire à
+        un problème. La préférence globale $WarningPreference passe à SilentlyContinue ; elle est
+        vue par les fonctions des modules (contrairement à $PSDefaultParameterValues, dont chaque
+        module garde sa copie). -WarningVariable capture toujours les avertissements, et un
+        -WarningAction explicite reste prioritaire. Enable-ADSFTestWarning rétablit la valeur.
+    #>
+    [CmdletBinding()]
+    param()
+    $script:SavedWarningPreference = Get-Variable -Name 'WarningPreference' -Scope Global -ValueOnly
+    Set-Variable -Name 'WarningPreference' -Scope Global -Value 'SilentlyContinue'
+}
+
+function Enable-ADSFTestWarning {
+    <#
+    .SYNOPSIS
+        Rétablit l'affichage des avertissements masqués par Disable-ADSFTestWarning.
+    #>
+    [CmdletBinding()]
+    param()
+    if ($null -ne $script:SavedWarningPreference) {
+        Set-Variable -Name 'WarningPreference' -Scope Global -Value $script:SavedWarningPreference
+    }
+}
 
 function Get-ADSFTestRepositoryRoot {
     <#
@@ -330,6 +361,8 @@ function Get-ADSFTestDirectoryData {
 }
 
 Export-ModuleMember -Function @(
+    'Disable-ADSFTestWarning'
+    'Enable-ADSFTestWarning'
     'Get-ADSFTestRepositoryRoot'
     'Get-ADSFTestReadOnlyModule'
     'Get-ADSFTestSourceFile'

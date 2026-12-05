@@ -7,6 +7,7 @@ BeforeAll {
     $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
     Import-Module -Name (Join-Path -Path $repositoryRoot -ChildPath 'ADSecFramework.psd1') -Force
     Import-Module -Name (Join-Path -Path $repositoryRoot -ChildPath 'Tests/Helpers/ADSF.TestHelpers.psm1') -Force
+    Disable-ADSFTestWarning
     $script:Utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
     $script:Credential = New-ADSFTestCredential
 
@@ -60,6 +61,7 @@ BeforeAll {
 }
 
 AfterAll {
+    Enable-ADSFTestWarning
     Remove-Module -Name 'ADSecFramework', 'ADSF.TestHelpers' -Force -ErrorAction SilentlyContinue
 }
 

@@ -6,10 +6,12 @@ BeforeAll {
     $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
     Import-Module -Name (Join-Path -Path $repositoryRoot -ChildPath 'ADSecFramework.psd1') -Force
     Import-Module -Name (Join-Path -Path $repositoryRoot -ChildPath 'Tests/Helpers/ADSF.TestHelpers.psm1') -Force
+    Disable-ADSFTestWarning
     . (Join-Path -Path $repositoryRoot -ChildPath 'Tests/Helpers/ADSF.TestDirectory.ps1')
 }
 
 AfterAll {
+    Enable-ADSFTestWarning
     Remove-Module -Name 'ADSecFramework', 'ADSF.TestHelpers' -Force -ErrorAction SilentlyContinue
 }
 

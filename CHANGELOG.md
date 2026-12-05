@@ -58,6 +58,9 @@ ni écriture dans l'annuaire.
   de base ») et le contrôle de moindre privilège déclarait le compte introuvable. `tokenGroups`
   est désormais lu par une lecture de base sur le DN du compte. Test qui imite ce refus.
 
+- Sortie du build plus lisible : les avertissements que les tests provoquent exprès sont masqués
+  (`Disable-ADSFTestWarning`), et une ligne explique que les messages « WhatIf » sont attendus.
+
 ### Retiré
 
 - `ADSF.Collect`, livré le même jour sans note de conception, remplacé par Discovery et
