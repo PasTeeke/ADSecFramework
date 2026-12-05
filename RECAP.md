@@ -1,6 +1,6 @@
-# ADSecFramework : récapitulatif pour reprise dans Claude Code
+# ADSecFramework : récapitulatif pour reprise du projet
 
-Source : conversation claude.ai « Lacunes du cahier des charges » (24/11/2026, 31 échanges).
+Source : séance de travail « Lacunes du cahier des charges » (24/11/2026, 31 échanges).
 **Limite importante** : je n'ai lu que des extraits de cette conversation, pas l'intégralité. Ce récap est
 donc partiel. À compléter, surtout l'état exact des lots.
 
@@ -85,7 +85,7 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   rapport d'état initial dans un lot suivant.
 
 ## Réalignement sur le dossier d'architecture (28/11/2026)
-- Dossier d'architecture retrouvé (doc Claude Docs, onglets « Tab 1 », « Lot 0 » et « Lot 1 — note de
+- Dossier d'architecture retrouvé (document partagé, onglets « Tab 1 », « Lot 0 » et « Lot 1 — note de
   conception ») et copié dans `docs/Dossier-architecture.md`. Il cite les exigences du cahier des
   charges ; le cahier lui-même reste à verser au dépôt.
 - Le dossier définit le lot 1 comme « Connaissance » : modules ADSF.Discovery (Get-ADSFTopology) et
