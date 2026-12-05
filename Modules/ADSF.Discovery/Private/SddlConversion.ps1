@@ -38,15 +38,18 @@ function Resolve-ADSFSddlTrustee {
         CO = 'S-1-3-0'; CG = 'S-1-3-1'; ED = 'S-1-5-9'; IU = 'S-1-5-4'; LS = 'S-1-5-19'; NS = 'S-1-5-20'; NU = 'S-1-5-2'
         PO = 'S-1-5-32-550'; PS = 'S-1-5-10'; PU = 'S-1-5-32-547'; RD = 'S-1-5-32-555'; RU = 'S-1-5-32-554'; SO = 'S-1-5-32-549'
         SU = 'S-1-5-6'; SY = 'S-1-5-18'; WD = 'S-1-1-0'; AO = 'S-1-5-32-548'; RE = 'S-1-5-32-552'
+        RS = 'S-1-5-32-553'; OW = 'S-1-3-4'; WR = 'S-1-5-33'; CD = 'S-1-5-32-574'; RA = 'S-1-5-32-575'
+        ES = 'S-1-5-32-576'; MS = 'S-1-5-32-577'; HA = 'S-1-5-32-578'; AA = 'S-1-5-32-579'; RM = 'S-1-5-32-580'
+        ER = 'S-1-5-32-573'; LU = 'S-1-5-32-559'; MU = 'S-1-5-32-558'; NO = 'S-1-5-32-556'; IS = 'S-1-5-32-568'; CY = 'S-1-5-32-569'
     }
     if ($fixed.ContainsKey($Trustee)) {
         return $fixed[$Trustee]
     }
-    $domainRids = @{ LA = 500; LG = 501; DA = 512; DU = 513; DG = 514; DC = 515; DD = 516; CA = 517; PA = 520; RO = 498; RS = 553; CN = 522 }
+    $domainRids = @{ LA = 500; LG = 501; DA = 512; DU = 513; DG = 514; DC = 515; DD = 516; CA = 517; PA = 520; CN = 522; AP = 525; KA = 526 }
     if ($domainRids.ContainsKey($Trustee) -and -not [string]::IsNullOrEmpty($DomainSid)) {
         return ('{0}-{1}' -f $DomainSid, $domainRids[$Trustee])
     }
-    $forestRids = @{ EA = 519; SA = 518 }
+    $forestRids = @{ EA = 519; SA = 518; RO = 498; EK = 527 }
     if ($forestRids.ContainsKey($Trustee) -and -not [string]::IsNullOrEmpty($ForestRootSid)) {
         return ('{0}-{1}' -f $ForestRootSid, $forestRids[$Trustee])
     }

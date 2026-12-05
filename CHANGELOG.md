@@ -3,6 +3,28 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.1] - 2026-12-05
+
+Correctifs de performance après la mesure au labo (5 000 comptes, 500 groupes, 1 000 ordinateurs,
+Windows PowerShell 5.1) : audit complet en 976 s, dont 562 s d'évaluation et 238 s pour la
+collecte des permissions.
+
+### Modifié
+
+- Collecte `permissions` (filtre 1.1) : les ACE des identités Tier 0 par définition ne sont
+  plus gardées (opérateurs intégrés, contrôleurs de domaine, administrateurs de clés, Admins du
+  schéma, en plus de SYSTEM, Administrateurs, Admins du domaine et de l'entreprise). Les ACE
+  héritées par défaut ne se répètent plus sur chaque objet : sur un annuaire de test de même
+  taille, 60 enregistrements au lieu de 6 514. Un descripteur identique n'est décodé qu'une fois.
+- `Test-ADSFSnapshot` : un snapshot déjà contrôlé sans erreur dans la session n'est ensuite
+  contrôlé que par ses empreintes. Un audit ne relit plus deux fois le snapshot ligne à ligne.
+
+### Corrigé
+
+- Alias SDDL de SID non traduits : `KA` (Administrateurs de clés), `EK` (Administrateurs de
+  clés de l'entreprise), `AP` (Protected Users) et les groupes intégrés récents. `RO` désigne
+  le groupe de la forêt et `RS` le groupe intégré, comme dans la documentation SDDL.
+
 ## [0.4.0] - 2026-12-05
 
 Lot 3a : graphe des chemins de contrôle et Tier 0, selon la note de conception validée.

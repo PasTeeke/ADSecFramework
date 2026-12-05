@@ -5,7 +5,7 @@
 
 # Version du filtre : enregistrée dans le snapshot, pour qu'une règle qui demande davantage
 # refuse un snapshot trop ancien plutôt que de conclure à tort.
-$script:PermissionFilterVersion = '1.0'
+$script:PermissionFilterVersion = '1.1'
 # Attributs dont l'écriture donne le contrôle de l'objet. Les droits de lecture des attributs
 # confidentiels (mots de passe LAPS notamment) sont retrouvés par l'indicateur « confidentiel »
 # du schéma (searchFlags, bit 0x80), sans nommer ces attributs ni lire leur valeur.
@@ -264,10 +264,15 @@ function Get-ADSFPermissionCollectionRecord {
     if ([string]::IsNullOrEmpty($forestRootSid)) {
         $forestRootSid = $domainSid
     }
-    # Les ACE de SYSTEM, Administrateurs, Admins du domaine et Admins de l'entreprise ne sont pas
-    # gardées : ces identités sont Tier 0 par définition, leurs droits n'ouvrent aucun chemin vers
-    # le Tier 0. Le volume du snapshot reste ainsi proportionnel aux délégations réelles.
-    $skipSid = @('S-1-5-18', 'S-1-5-32-544', ('{0}-512' -f $domainSid), ('{0}-519' -f $forestRootSid))
+    # Les ACE des identités Tier 0 par définition (SYSTEM, contrôleurs de domaine de l'entreprise,
+    # Administrateurs et opérateurs intégrés, Admins du domaine, de l'entreprise et du schéma,
+    # contrôleurs de domaine, administrateurs de clés) ne sont pas gardées : leurs droits n'ouvrent
+    # aucun chemin vers le Tier 0. Sans ce filtre, les ACE héritées par défaut (Opérateurs de
+    # compte, Administrateurs de clés) se répètent sur chaque objet. Le volume du snapshot reste
+    # ainsi proportionnel aux délégations réelles.
+    $skipSid = @('S-1-5-18', 'S-1-5-9', 'S-1-5-32-544', 'S-1-5-32-548', 'S-1-5-32-549', 'S-1-5-32-550', 'S-1-5-32-551',
+        ('{0}-512' -f $domainSid), ('{0}-516' -f $domainSid), ('{0}-526' -f $domainSid),
+        ('{0}-518' -f $forestRootSid), ('{0}-519' -f $forestRootSid), ('{0}-527' -f $forestRootSid))
     New-ADSFInventoryRecord -State $State -Type 'PermissionFilter' -Id 'filter' -Data ([ordered]@{
             Version        = $script:PermissionFilterVersion
             SkippedSids    = @($skipSid)
@@ -306,6 +311,8 @@ function Get-ADSFPermissionCollectionRecord {
 
     $seen = @{}
     $unreadable = 0
+    # Beaucoup d'objets portent exactement le même descripteur : il n'est décodé qu'une fois.
+    $parsedSddl = @{}
     foreach ($search in $searches) {
         foreach ($item in Get-ADSFInventoryObject -SearchBase $search.Base -SearchScope $search.Scope -LDAPFilter $search.Filter -Properties $properties -Server $State.Server) {
             $dn = [string](Get-ADSFRawValue -InputObject $item -Name 'DistinguishedName')
@@ -332,7 +339,11 @@ function Get-ADSFPermissionCollectionRecord {
             if ([string]::IsNullOrEmpty($data.Sid)) {
                 $data.Sid = $null
             }
-            $permission = ConvertTo-ADSFPermissionData -Sddl $sddl -Reference $reference -DomainSid $domainSid -ForestRootSid $forestRootSid -SkipSid $skipSid
+            $permission = $parsedSddl[$sddl]
+            if ($null -eq $permission) {
+                $permission = ConvertTo-ADSFPermissionData -Sddl $sddl -Reference $reference -DomainSid $domainSid -ForestRootSid $forestRootSid -SkipSid $skipSid
+                $parsedSddl[$sddl] = $permission
+            }
             # Objet sans rien à signaler (aucune ACE retenue, propriétaire de confiance, héritage
             # actif) : pas d'enregistrement. Le graphe le traite comme un objet ordinaire.
             if (@($permission.Aces).Count -eq 0 -and $skipSid -contains [string]$permission.Owner -and -not $permission.DaclProtected) {

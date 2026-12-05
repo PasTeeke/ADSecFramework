@@ -9,6 +9,9 @@
           lignes et nombre d'enregistrements par type ;
         - chaque ligne contre le schéma SnapshotRecord (enveloppe et champs du type) ;
         - l'absence de fichier .ndjson que le manifeste ne déclare pas.
+        Un snapshot déjà contrôlé sans erreur dans la même session PowerShell n'est contrôlé
+        ensuite que par ses empreintes (manifeste et fichiers) : le schéma ne peut pas avoir
+        changé si aucune empreinte n'a changé.
         Avec -LogPath, contrôle aussi la chaîne du journal de la session et vérifie que la fin
         de ce snapshot y est consignée avec l'empreinte du manifeste : un snapshot réécrit avec
         son manifeste est alors détecté.
@@ -49,6 +52,31 @@
     $code = 'ADSF.INV.003'
     $errors = [System.Collections.Generic.List[object]]::new()
 
+    $memoKey = $manifestPath.ToLowerInvariant()
+    if (-not $PSBoundParameters.ContainsKey('LogPath') -and $script:VerifiedSnapshots.ContainsKey($memoKey)) {
+        $memo = $script:VerifiedSnapshots[$memoKey]
+        $same = ($memo.ManifestSha256 -eq (Get-ADSFFileSha256 -Path $manifestPath))
+        if ($same) {
+            foreach ($file in @($memo.Files.Keys)) {
+                $dataPath = Join-Path -Path $folder -ChildPath $file
+                if (-not (Test-Path -LiteralPath $dataPath -PathType Leaf) -or (Get-ADSFFileSha256 -Path $dataPath) -ne $memo.Files[$file]) {
+                    $same = $false
+                    break
+                }
+            }
+        }
+        if ($same -and @(Get-ChildItem -LiteralPath $folder -File -Filter '*.ndjson').Count -eq $memo.Files.Count) {
+            $data = [ordered]@{
+                SnapshotId     = [string]$manifest.SnapshotId
+                RecordCount    = $memo.RecordCount
+                ManifestSha256 = $memo.ManifestSha256
+            }
+            return (New-ADSFValidationResult -Name 'Snapshot' -Message ($script:Strings.SnapshotIntact -f $manifest.SnapshotId, $memo.RecordCount) -Target $manifestPath -Data $data)
+        }
+        $script:VerifiedSnapshots.Remove($memoKey)
+    }
+    $fileHashes = @{}
+
     $schemaCheck = Test-ADSFConfiguration -Data (ConvertTo-ADSFHashtable -InputObject $manifest) -Kind 'SnapshotManifest'
     foreach ($issue in @($schemaCheck.Errors)) {
         $errors.Add((New-ADSFValidationIssue -Path ('manifest.{0}' -f $issue.Path) -Message $issue.Message -Code $code))
@@ -70,6 +98,7 @@
             continue
         }
         $hash = Get-ADSFFileSha256 -Path $dataPath
+        $fileHashes[$file] = $hash
         if ($hash -ne [string]$collection.Sha256) {
             $errors.Add((New-ADSFValidationIssue -Path ('{0}.Sha256' -f $name) -Message ($script:Strings.ReasonHash -f $file, $collection.Sha256, $hash) -Code $code))
         }
@@ -161,6 +190,9 @@
         SnapshotId     = [string]$manifest.SnapshotId
         RecordCount    = $total
         ManifestSha256 = $manifestSha256
+    }
+    if ($errors.Count -eq 0) {
+        $script:VerifiedSnapshots[$memoKey] = @{ ManifestSha256 = $manifestSha256; Files = $fileHashes; RecordCount = $total }
     }
     if ($errors.Count -gt 0) {
         return (New-ADSFValidationResult -Name 'Snapshot' -Message ($script:Strings.SnapshotBroken -f $manifest.SnapshotId, $errors.Count) -Target $manifestPath -Errors $errors.ToArray() -Code $code -Data $data)

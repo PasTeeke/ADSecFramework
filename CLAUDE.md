@@ -8,7 +8,7 @@ toute décision de conception. Chaque lot commence par une note de conception va
 Le cahier des charges d'origine reste à verser dans `docs/`.
 
 ## Flux en 5 étapes (cible)
-À la version 0.4.0 (lots 0 à 3a), ADSF.Logging, ADSF.Configuration, ADSF.Core, ADSF.Discovery,
+À la version 0.4.1 (lots 0 à 3a), ADSF.Logging, ADSF.Configuration, ADSF.Core, ADSF.Discovery,
 ADSF.Inventory, ADSF.Rules (avec le graphe des chemins de contrôle), ADSF.Reporting et ADSF.Audit
 sont livrés. L'étape 1 est complète
 (`Invoke-ADSFAudit -Client <client>`, en une commande) ; les fonctions des étapes 2 à 5 restent à

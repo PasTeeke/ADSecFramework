@@ -266,7 +266,7 @@ Describe 'New-ADSFSnapshot - snapshot complet' {
     It 'lit les GUID du filtre de permissions dans le schéma et les droits étendus de la forêt' {
         $records = @(Get-TestRecord -Collection 'permissions')
         $filter = @($records | Where-Object -FilterScript { $_.Type -eq 'PermissionFilter' })[0].Data
-        $filter.Version | Should -Be '1.0'
+        $filter.Version | Should -Be '1.1'
         @($filter.Attributes) | Should -Contain 'member'
         @($filter.Attributes) | Should -Contain 'msDS-KeyCredentialLink'
         @($filter.ExtendedRights) | Should -Contain 'DS-Replication-Get-Changes-All'
@@ -438,6 +438,20 @@ Describe 'Test-ADSFSnapshot et Import-ADSFSnapshot - altérations' {
         @($result.Errors.Path) | Should -Contain 'groups.Sha256'
         { Import-ADSFSnapshot } | Should -Throw -ErrorId 'ADSF.INV.003*'
         @(Import-ADSFSnapshot -SkipIntegrityCheck -Collection 'groups').Count | Should -Be 4
+    }
+
+    It 'détecte une ligne modifiée après un premier contrôle réussi (cache de session)' {
+        (Test-ADSFSnapshot).Status | Should -Be 'Pass'
+        (Test-ADSFSnapshot).Status | Should -Be 'Pass'
+        $script:Lines[0] = $script:Lines[0].Replace('"MembersComplete":true', '"MembersComplete":false')
+        [System.IO.File]::WriteAllLines($script:GroupsPath, $script:Lines, $script:Utf8NoBom)
+        @((Test-ADSFSnapshot).Errors.Path) | Should -Contain 'groups.Sha256'
+    }
+
+    It 'détecte un fichier ajouté après un premier contrôle réussi (cache de session)' {
+        (Test-ADSFSnapshot).Status | Should -Be 'Pass'
+        [System.IO.File]::WriteAllText((Join-Path -Path $script:Snapshot.Path -ChildPath 'ajout.ndjson'), '', $script:Utf8NoBom)
+        (Test-ADSFSnapshot).Status | Should -Be 'Fail'
     }
 
     It 'détecte une ligne supprimée' {

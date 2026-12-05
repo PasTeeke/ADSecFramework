@@ -32,6 +32,10 @@ $script:SnapshotSchemaVersion = '1.0'
 $script:SnapshotFolderName = 'Snapshot'
 $script:ManifestFileName = 'manifest.json'
 $script:MaxReportedLineIssues = 20
+# Snapshots déjà contrôlés en entier dans cette session PowerShell : chemin du manifeste ->
+# empreinte du manifeste, empreintes des fichiers et nombre d'enregistrements. Un nouveau
+# contrôle ne refait que les empreintes, pas la relecture ligne à ligne.
+$script:VerifiedSnapshots = @{}
 # Nombre de valeurs de member au-delà duquel ADWS peut tronquer la liste : relecture par memberOf.
 $script:MemberValueLimit = 5000
 # Sections de GptTmpl.inf gardées dans le snapshot.

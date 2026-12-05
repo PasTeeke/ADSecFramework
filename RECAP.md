@@ -186,3 +186,14 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   nouveaux scripts de labo (jamais lancés).
 - À vérifier au labo : audit propre, puis Set-ADSFLabFault.ps1 (chaque chemin semé doit sortir dans
   ACL-001, ACL-002, ACL-003, HYB-001, HYB-002), Remove-ADSFLabFault.ps1, puis la population et la mesure.
+- Labo (05/12/2026, lab.adsf.test, 5.1) : audit propre en 0.4.0, 8 écarts sur 54 règles, ACL conformes,
+  HYB et TIER Non applicables. Avec Set-ADSFLabFault.ps1 : 27 écarts. ACL-001 trouve les 9 chemins
+  (dont 2 et 3 étapes, la GPO liée aux DC et, en plus, la délégation contrainte de LAB-KCD vers le DC),
+  ACL-002, ACL-003, HYB-001 et HYB-002 sortent comme attendu, GPO-005 aussi. MSOL_ n'est pas dans ACL-001
+  ni ACL-002 car il est lui-même Tier 0 (signalé par HYB-002). Détection du lot 3a validée sur labo.
+- Mesure sur labo peuplé (5 000 comptes) : audit complet 976 s, dont collecte permissions 238 s et users
+  102 s, évaluation 562 s. Causes : ACE héritées des groupes Tier 0 recopiées sur chaque objet, snapshot
+  contrôlé deux fois ligne à ligne. Version 0.4.1 : filtre élargi aux identités Tier 0, cache des
+  descripteurs, contrôle complet une seule fois par session ; alias SDDL KA et EK corrigés. Sur un
+  annuaire de test de même taille (PowerShell 7) : permissions 37 s -> 3 s, évaluation ~140 s -> ~34 s.
+  À remesurer au labo sous 5.1.
