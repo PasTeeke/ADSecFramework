@@ -160,7 +160,7 @@ function Resolve-ADSFSnapshotManifestPath {
     .SYNOPSIS
         Chemin du manifeste : dossier du snapshot, manifest.json, ou dernier snapshot de la session ouverte.
     .DESCRIPTION
-        Sans chemin, prend le snapshot le plus récent (identifiant le plus grand) du dossier
+        Sans chemin, prend le snapshot le plus récent (manifeste écrit en dernier) du dossier
         Snapshot de la session. Renvoie $null si rien n'est trouvé.
     #>
     [CmdletBinding()]
@@ -174,12 +174,22 @@ function Resolve-ADSFSnapshotManifestPath {
         if ($null -eq $root -or -not (Test-Path -LiteralPath $root -PathType Container)) {
             return $null
         }
-        $latest = @(Get-ChildItem -LiteralPath $root -Directory | Where-Object -FilterScript { $_.Name -match '^SNP-' } | ForEach-Object -Process { $_.Name })
-        if ($latest.Count -eq 0) {
+        # Le plus récent : date d'écriture du manifeste (l'identifiant n'a qu'une précision à la
+        # seconde), puis identifiant pour départager.
+        $candidates = @(Get-ChildItem -LiteralPath $root -Directory | Where-Object -FilterScript { $_.Name -match '^SNP-' } | ForEach-Object -Process {
+                $manifest = Join-Path -Path $_.FullName -ChildPath $script:ManifestFileName
+                $ticks = [long]0
+                if (Test-Path -LiteralPath $manifest -PathType Leaf) {
+                    $ticks = (Get-Item -LiteralPath $manifest).LastWriteTimeUtc.Ticks
+                }
+                [pscustomobject]@{ Key = ('{0:D20}|{1}' -f $ticks, $_.Name); Name = $_.Name }
+            })
+        if ($candidates.Count -eq 0) {
             return $null
         }
-        $names = [string[]]$latest
-        [System.Array]::Sort($names, [System.StringComparer]::Ordinal)
+        $keys = [string[]]@($candidates | ForEach-Object -Process { $_.Key })
+        $names = [string[]]@($candidates | ForEach-Object -Process { $_.Name })
+        [System.Array]::Sort($keys, $names, [System.StringComparer]::Ordinal)
         return (Join-Path -Path (Join-Path -Path $root -ChildPath $names[-1]) -ChildPath $script:ManifestFileName)
     }
     $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)

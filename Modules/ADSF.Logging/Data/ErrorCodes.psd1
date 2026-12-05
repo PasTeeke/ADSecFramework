@@ -11,7 +11,7 @@
     'ADSF.CFG.002'  = @{ Category = 'InvalidData'; Message = 'Le fichier ''{0}'' n''est pas conforme à son schéma ({1} erreur(s)) : {2}' }
     'ADSF.CFG.003'  = @{ Category = 'ReadError'; Message = 'Le fichier ''{0}'' n''a pas pu être lu : {1}' }
     'ADSF.CFG.004'  = @{ Category = 'InvalidArgument'; Message = 'Schéma inconnu : ''{0}''.' }
-    'ADSF.CFG.005'  = @{ Category = 'ObjectNotFound'; Message = 'Profil client introuvable pour ''{0}'' (chemin attendu : ''{1}'').' }
+    'ADSF.CFG.005'  = @{ Category = 'ObjectNotFound'; Message = 'Profil client introuvable pour ''{0}'' (chemin attendu : ''{1}''). Créez-le avec New-ADSFClientProfile -Client ''{0}''.' }
     'ADSF.CFG.006'  = @{ Category = 'ResourceExists'; Message = 'Le fichier ''{0}'' existe déjà. Utilisez -Force pour le remplacer.' }
     'ADSF.CFG.007'  = @{ Category = 'InvalidData'; Message = 'Les données fournies ne sont pas conformes au schéma ''{0}'' ({1} erreur(s)) : {2}' }
 
