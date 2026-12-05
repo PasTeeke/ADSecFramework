@@ -30,6 +30,9 @@ $script:Utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList 
 $script:AuditFolderName = 'Audit'
 $script:AuditFiles = @('findings.json', 'summary.json', 'report.html', 'findings.csv')
 
+# Affichage par défaut d'un résultat d'audit : l'essentiel, le détail reste dans les propriétés.
+Update-TypeData -TypeName 'ADSF.AuditResult' -DefaultDisplayPropertySet @('Domain', 'Global', 'NonCompliant', 'RuleCount', 'ReportPath') -Force
+
 $privateFiles = @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath 'Private') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
 $publicFiles = @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath 'Public') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
 foreach ($file in @($privateFiles + $publicFiles)) {

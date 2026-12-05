@@ -157,3 +157,8 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
 - À vérifier au labo : `Invoke-ADSFAudit -Client Labo` de bout en bout, puis avec les défauts de
   Set-ADSFLabFault.ps1 (chaque défaut doit sortir en écart), puis Remove-ADSFLabFault.ps1.
 - Prochaine étape : note de conception du lot suivant.
+- Premier audit sur labo (05/12/2026, lab.adsf.test, 5.1) : `Invoke-ADSFAudit -Client Labo` passe de
+  bout en bout (score 50, 8 écarts sur 42 règles, couverture 92,9 %), après création du profil Labo
+  dans le nouveau dossier des profils. Suites : message de CFG.005 qui donne la commande de
+  création ; affichage de fin d'audit réduit à l'essentiel ; dernier snapshot choisi par date du
+  manifeste (deux snapshots dans la même seconde). Reste : contrôle du rapport, défauts de labo.

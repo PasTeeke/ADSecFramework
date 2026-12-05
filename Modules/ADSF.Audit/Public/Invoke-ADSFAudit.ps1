@@ -102,7 +102,6 @@
         catch {
             $PSCmdlet.ThrowTerminatingError($_)
         }
-        Write-Information -MessageData ($script:Strings.AuditSummary -f $result.AuditId, $result.Global, $result.NonCompliant, $result.RuleCount, $result.ReportPath) -InformationAction Continue
         return $result
     }
 
@@ -157,6 +156,5 @@
     if ($opened) {
         Exit-ADSFMission -Confirm:$false | Out-Null
     }
-    Write-Information -MessageData ($script:Strings.AuditSummary -f $result.AuditId, $result.Global, $result.NonCompliant, $result.RuleCount, $result.ReportPath) -InformationAction Continue
     return $result
 }
