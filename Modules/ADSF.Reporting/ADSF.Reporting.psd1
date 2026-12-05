@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'ADSF.Reporting.psm1'
-    ModuleVersion        = '0.4.1'
+    ModuleVersion        = '0.4.2'
     GUID                 = '8e4b1f27-3c9d-4a65-b0e2-5d7f1a9c3e46'
     Author               = 'ADSecFramework'
     CompanyName          = 'ADSecFramework'

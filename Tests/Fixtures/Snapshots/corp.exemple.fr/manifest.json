@@ -1,7 +1,7 @@
 {
   "SchemaVersion": "1.0",
-  "SnapshotId": "SNP-20261205-202632-8150",
-  "RunId": "RUN-20261205-202632-a2c2",
+  "SnapshotId": "SNP-20261205-204749-8397",
+  "RunId": "RUN-20261205-204748-000c",
   "Client": "ClientA",
   "Mission": "M-2026-014",
   "Forest": "corp.exemple.fr",
@@ -11,9 +11,9 @@
   "Account": "audit",
   "ExecutionProfile": "Standard",
   "ScopeOUs": [],
-  "FrameworkVersion": "0.4.0",
-  "StartedAt": "2026-12-05T20:26:32.674Z",
-  "CompletedAt": "2026-12-05T20:26:34.641Z",
+  "FrameworkVersion": "0.4.2",
+  "StartedAt": "2026-12-05T20:47:49.406Z",
+  "CompletedAt": "2026-12-05T20:47:51.811Z",
   "Status": "Complete",
   "Collections": [
     {
@@ -28,8 +28,8 @@
         "Forest": 1,
         "Site": 1
       },
-      "DurationMs": 39,
-      "Sha256": "d5bb12359f2f94babc16b190cdce0e734a2a8431378d84661ce563912eef35f1"
+      "DurationMs": 49,
+      "Sha256": "4c18483b84b95747bff0f88d2b93ff73dea6eeec44547ae9ece40a89891274a4"
     },
     {
       "Name": "trusts",
@@ -40,8 +40,8 @@
       "RecordTypes": {
         "Trust": 1
       },
-      "DurationMs": 5,
-      "Sha256": "b8213512555ca93fd73766db56322c6ca7f4b4db64c096457ea22f7ae1280f22"
+      "DurationMs": 7,
+      "Sha256": "5dcdca45e70e19d1c9f6b6ccf2572d16d11e3a3fed5b6ea4816accda4d21f880"
     },
     {
       "Name": "passwordpolicies",
@@ -52,8 +52,8 @@
       "RecordTypes": {
         "PasswordPolicy": 2
       },
-      "DurationMs": 257,
-      "Sha256": "1b0a7fcef26ec5214b040f8e910cf3f308cda172ec85b5fc1aec616bd880ea5b"
+      "DurationMs": 308,
+      "Sha256": "554886756e1a2b923df9a3613a77144b39726e91f88c1a7441fcec3335871ddf"
     },
     {
       "Name": "ous",
@@ -64,8 +64,8 @@
       "RecordTypes": {
         "OrganizationalUnit": 4
       },
-      "DurationMs": 35,
-      "Sha256": "8804eb266a5d99331f5a605e185c4ace8e4a276c632012b89d15d831196bee5f"
+      "DurationMs": 36,
+      "Sha256": "9ab1c5f4b16a78be74e2f5e38b57c1833ec7f66e2fb289e33295dbf1a0165b8d"
     },
     {
       "Name": "users",
@@ -76,8 +76,8 @@
       "RecordTypes": {
         "User": 5
       },
-      "DurationMs": 100,
-      "Sha256": "8ab7c51afacc5246bb46114cfb01c34aa48568cf2a1eb4ed9c230cf373edf0c9"
+      "DurationMs": 64,
+      "Sha256": "fd3273fcc08b0d76f4b852a552fd3d0ef74216df190bc560d0398b8b70488ff3"
     },
     {
       "Name": "computers",
@@ -88,8 +88,8 @@
       "RecordTypes": {
         "Computer": 5
       },
-      "DurationMs": 72,
-      "Sha256": "59e63d5ca5cd03059ac2168657a7b710d9b1e6876acf09b76df2151d2ae50a69"
+      "DurationMs": 38,
+      "Sha256": "ef919604e11364b21504f793badc92969369f28d2313320fdcb189d9722bfefa"
     },
     {
       "Name": "groups",
@@ -100,8 +100,8 @@
       "RecordTypes": {
         "Group": 4
       },
-      "DurationMs": 44,
-      "Sha256": "80463bff00ce005cd13b46a8f9de799cdaa428f905eee33c59b78b27bcae786e"
+      "DurationMs": 23,
+      "Sha256": "dfa1ad0c69fa9c5e7c8b4fbad1dec95812bb8dbdc729e14673fe6a4bec491ebe"
     },
     {
       "Name": "serviceaccounts",
@@ -112,8 +112,8 @@
       "RecordTypes": {
         "ServiceAccount": 1
       },
-      "DurationMs": 50,
-      "Sha256": "8cd5285dbacfbeb314459c2ba0311ab4c1627f36180dc928dfb6fd4a4e057b1c"
+      "DurationMs": 25,
+      "Sha256": "adcf798c16914cbbcc664f4fc69972e24703e284384ed25a07c5f680d34e73f6"
     },
     {
       "Name": "gpos",
@@ -124,8 +124,8 @@
       "RecordTypes": {
         "GroupPolicy": 3
       },
-      "DurationMs": 20,
-      "Sha256": "73e4aa51279da45726c6cece5d6f2b33cb2d9552d9a219bac1c313a89e5899e5"
+      "DurationMs": 15,
+      "Sha256": "3636489007bcdce1e41ee155f695ca499bdca1121a4b7278c485e09b2599ac66"
     },
     {
       "Name": "gpolinks",
@@ -136,7 +136,7 @@
       "RecordTypes": {
         "GpoLink": 4
       },
-      "DurationMs": 29,
+      "DurationMs": 28,
       "Sha256": "5053ad1235ab323d8ec327d5b207a488de415717d0c2380344d19b1a3808986c"
     },
     {
@@ -148,7 +148,7 @@
       "RecordTypes": {
         "SysvolPolicy": 4
       },
-      "DurationMs": 132,
+      "DurationMs": 167,
       "Sha256": "a3e0cd0dd883ebafbb5c8494e87946e9ad556f34c214cf4ca421dfde09daed91"
     },
     {
@@ -160,8 +160,8 @@
       "RecordTypes": {
         "Acl": 15
       },
-      "DurationMs": 277,
-      "Sha256": "5eedbb49055e223239aaf25c33894bbf9fc79ad93ada82aa270ce155c82bd40f"
+      "DurationMs": 482,
+      "Sha256": "7657761b7f09275053ef27cac18ed0f64935c49ad292201ed1ad265399794045"
     },
     {
       "Name": "permissions",
@@ -174,8 +174,8 @@
         "Permission": 5,
         "PermissionFilter": 1
       },
-      "DurationMs": 320,
-      "Sha256": "2df81456692c88a31565ef793914f5fdf1e945bc128cff3a2bc5c23634a0f0cc"
+      "DurationMs": 421,
+      "Sha256": "aaef5ad16f6fb6d968cad2e09aba4d727de56b8bebdeb89ff608c687bcf7837d"
     },
     {
       "Name": "tier0hints",
@@ -186,8 +186,8 @@
       "RecordTypes": {
         "Tier0Hint": 3
       },
-      "DurationMs": 79,
-      "Sha256": "7a05720dc609999e4dbfb99a6d8e29b25a022e5125bcb53afd3397064cae0f4d"
+      "DurationMs": 160,
+      "Sha256": "a3e88026275f556c03ad956aa96fe4fabf4d22a36757a014d8670fa7a039a7b6"
     }
   ]
 }

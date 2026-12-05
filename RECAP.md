@@ -197,3 +197,8 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   descripteurs, contrôle complet une seule fois par session ; alias SDDL KA et EK corrigés. Sur un
   annuaire de test de même taille (PowerShell 7) : permissions 37 s -> 3 s, évaluation ~140 s -> ~34 s.
   À remesurer au labo sous 5.1.
+- Remesure 0.4.1 au labo : 511 s (permissions 114 s, users 108 s, évaluation ~250 s). Toujours 6 741
+  enregistrements de permissions : ACE par défaut de SELF (S-1-5-10, écriture de sa délégation RBCD) sur
+  chaque objet, absentes de l'annuaire de test. Filtre 1.2 : SELF, CREATOR OWNER et CREATOR GROUP écartés.
+  Restent les vraies délégations héritées (ForceChangePassword sur ~3 200 comptes), recopiées objet par
+  objet : piste suivante, garder les ACE héritables sur l'OU au lieu de chaque objet.

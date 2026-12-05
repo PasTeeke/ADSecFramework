@@ -3,6 +3,14 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.2] - 2026-12-05
+
+### Modifié
+
+- Filtre 1.2 : les ACE de SELF, CREATOR OWNER et CREATOR GROUP ne sont plus gardées. Au labo,
+  SELF portait 6 705 des 6 741 enregistrements (écriture de sa propre délégation RBCD, présente
+  par défaut sur chaque objet).
+
 ## [0.4.1] - 2026-12-05
 
 Correctifs de performance après la mesure au labo (5 000 comptes, 500 groupes, 1 000 ordinateurs,

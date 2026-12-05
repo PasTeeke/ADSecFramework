@@ -5,7 +5,7 @@
 
 # Version du filtre : enregistrée dans le snapshot, pour qu'une règle qui demande davantage
 # refuse un snapshot trop ancien plutôt que de conclure à tort.
-$script:PermissionFilterVersion = '1.1'
+$script:PermissionFilterVersion = '1.2'
 # Attributs dont l'écriture donne le contrôle de l'objet. Les droits de lecture des attributs
 # confidentiels (mots de passe LAPS notamment) sont retrouvés par l'indicateur « confidentiel »
 # du schéma (searchFlags, bit 0x80), sans nommer ces attributs ni lire leur valeur.
@@ -269,8 +269,10 @@ function Get-ADSFPermissionCollectionRecord {
     # contrôleurs de domaine, administrateurs de clés) ne sont pas gardées : leurs droits n'ouvrent
     # aucun chemin vers le Tier 0. Sans ce filtre, les ACE héritées par défaut (Opérateurs de
     # compte, Administrateurs de clés) se répètent sur chaque objet. Le volume du snapshot reste
-    # ainsi proportionnel aux délégations réelles.
-    $skipSid = @('S-1-5-18', 'S-1-5-9', 'S-1-5-32-544', 'S-1-5-32-548', 'S-1-5-32-549', 'S-1-5-32-550', 'S-1-5-32-551',
+    # ainsi proportionnel aux délégations réelles. SELF, CREATOR OWNER et CREATOR GROUP sont aussi
+    # écartés : un droit d'un objet sur lui-même n'ouvre aucun chemin (SELF peut par défaut écrire
+    # sa délégation RBCD et, pour un ordinateur, son SPN), et le propriétaire est relevé à part.
+    $skipSid = @('S-1-5-10', 'S-1-3-0', 'S-1-3-1', 'S-1-5-18', 'S-1-5-9', 'S-1-5-32-544', 'S-1-5-32-548', 'S-1-5-32-549', 'S-1-5-32-550', 'S-1-5-32-551',
         ('{0}-512' -f $domainSid), ('{0}-516' -f $domainSid), ('{0}-526' -f $domainSid),
         ('{0}-518' -f $forestRootSid), ('{0}-519' -f $forestRootSid), ('{0}-527' -f $forestRootSid))
     New-ADSFInventoryRecord -State $State -Type 'PermissionFilter' -Id 'filter' -Data ([ordered]@{

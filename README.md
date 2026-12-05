@@ -3,7 +3,7 @@
 Framework PowerShell modulaire d'administration, de sécurisation, de tiering et d'audit
 Active Directory, conçu pour un prestataire qui intervient chez plusieurs clients.
 
-**Version 0.4.1 : lots 0 (fondations), 1 (connaissance), 2 (audit) et 3a (graphe de contrôle et
+**Version 0.4.2 : lots 0 (fondations), 1 (connaissance), 2 (audit) et 3a (graphe de contrôle et
 Tier 0).** Cette version lit l'annuaire et le SYSVOL, en écrit un snapshot, l'évalue avec 54
 règles, calcule les chemins de contrôle vers le Tier 0 et produit un rapport.
 Elle ne modifie rien dans l'annuaire. Modules livrés :
@@ -39,23 +39,23 @@ Une seule fois par poste d'audit.
 1. Vérifiez l'empreinte de l'archive avec celle du fichier `.zip.sha256` livré à côté :
 
    ```powershell
-   (Get-FileHash .\ADSecFramework-0.4.1.zip -Algorithm SHA256).Hash.ToLower()
+   (Get-FileHash .\ADSecFramework-0.4.2.zip -Algorithm SHA256).Hash.ToLower()
    ```
 
 2. Débloquez puis décompressez l'archive, où vous voulez :
 
    ```powershell
-   Unblock-File .\ADSecFramework-0.4.1.zip
+   Unblock-File .\ADSecFramework-0.4.2.zip
    ```
 
    ```powershell
-   Expand-Archive .\ADSecFramework-0.4.1.zip -DestinationPath .\ADSecFramework-0.4.1
+   Expand-Archive .\ADSecFramework-0.4.2.zip -DestinationPath .\ADSecFramework-0.4.2
    ```
 
 3. Dans une console PowerShell élevée, lancez l'installeur depuis le dossier décompressé :
 
    ```powershell
-   .\ADSecFramework-0.4.1\ADSecFramework\Install-ADSecFramework.ps1
+   .\ADSecFramework-0.4.2\ADSecFramework\Install-ADSecFramework.ps1
    ```
 
    Il copie le paquet tel quel dans `%ProgramFiles%\WindowsPowerShell\Modules` (ou, avec

@@ -266,7 +266,7 @@ Describe 'New-ADSFSnapshot - snapshot complet' {
     It 'lit les GUID du filtre de permissions dans le schéma et les droits étendus de la forêt' {
         $records = @(Get-TestRecord -Collection 'permissions')
         $filter = @($records | Where-Object -FilterScript { $_.Type -eq 'PermissionFilter' })[0].Data
-        $filter.Version | Should -Be '1.1'
+        $filter.Version | Should -Be '1.2'
         @($filter.Attributes) | Should -Contain 'member'
         @($filter.Attributes) | Should -Contain 'msDS-KeyCredentialLink'
         @($filter.ExtendedRights) | Should -Contain 'DS-Replication-Get-Changes-All'

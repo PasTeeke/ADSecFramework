@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'ADSF.Inventory.psm1'
-    ModuleVersion        = '0.4.1'
+    ModuleVersion        = '0.4.2'
     GUID                 = 'e47a2c9d-81f3-4b6e-a0d5-6c19f8b3e274'
     Author               = 'ADSecFramework'
     CompanyName          = 'ADSecFramework'
