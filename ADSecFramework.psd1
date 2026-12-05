@@ -21,6 +21,7 @@
         'Get-ADSFClientProfile'
         'Get-ADSFCollection'
         'Get-ADSFContext'
+        'Get-ADSFControlPath'
         'Get-ADSFExecutionHost'
         'Get-ADSFLog'
         'Get-ADSFNamingConvention'

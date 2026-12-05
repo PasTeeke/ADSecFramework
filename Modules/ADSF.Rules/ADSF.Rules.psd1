@@ -10,6 +10,7 @@
     CompatiblePSEditions = @('Desktop', 'Core')
     FunctionsToExport    = @(
         'Export-ADSFRuleDocumentation'
+        'Get-ADSFControlPath'
         'Get-ADSFRule'
         'Invoke-ADSFRuleEvaluation'
         'Measure-ADSFScore'
