@@ -131,3 +131,9 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   Collected (critère de sortie du lot 1 atteint). Cause de l'avertissement LeastPrivilege trouvée :
   tokenGroups demandé dans une recherche, refusé par le DC. Corrigé (lecture de base), à confirmer
   sur le labo.
+- Confirmé sur labo (05/12/2026, build 5.1 vert, 2884 tests) : avec LAB\audit, les 8 contrôles
+  d'Enter-ADSFMission sont en Pass, LeastPrivilege compris (GroupSource tokenGroups, aucun groupe
+  privilégié). Lot 1 terminé sur labo sous Windows PowerShell 5.1. Restent non vérifiés :
+  PowerShell 7 sur Windows, contre-essai LeastPrivilege avec un compte admin, groupes de plus de
+  5 000 membres, temps de Test-ADSFSnapshot sur un AD peuplé.
+- Prochaine étape : note de conception du lot 2 (Rules, Audit, Reporting ; PRIV, ACC, KRB, DC, GPO).
