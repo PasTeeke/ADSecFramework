@@ -132,6 +132,28 @@ function Read-ADSFExceptionFile {
     return @($data['Exceptions'] | ForEach-Object -Process { [pscustomobject]$_ })
 }
 
+function Read-ADSFTier0AssetFile {
+    <#
+    .SYNOPSIS
+        Lit et valide le fichier d'actifs Tier 0 d'un client ; renvoie les identités (DN, SID ou nom d'hôte). Lève ADSF.RULE.007 s'il est absent ou non conforme.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    $validation = Test-ADSFConfiguration -Path $Path -Kind 'Tier0Assets'
+    if ($validation.Status -eq 'Fail') {
+        $details = @($validation.Errors | ForEach-Object -Process { '{0} : {1}' -f $_.Path, $_.Message }) -join ' ; '
+        $record = New-ADSFErrorRecord -Code 'ADSF.RULE.007' -MessageData @($Path, $details) -TargetObject $validation
+        $PSCmdlet.ThrowTerminatingError($record)
+    }
+    $data = Import-PowerShellDataFile -LiteralPath $Path
+    return @($data['Assets'] | ForEach-Object -Process { [string]$_['Identity'] })
+}
+
 function Test-ADSFExceptionScope {
     <#
     .SYNOPSIS

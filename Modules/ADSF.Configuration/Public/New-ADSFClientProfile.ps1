@@ -116,6 +116,7 @@
         Thresholds     = @{ InactiveDays = 90; KrbtgtPasswordMaxAgeDays = 180; AdminPasswordMaxAgeDays = 365 }
         Naming         = @{}
         ExceptionsPath = $null
+        Tier0AssetsPath = $null
     }
     $validation = Test-ADSFConfiguration -Data $candidate -Kind 'ClientProfile'
     if (-not $validation.Valid) {

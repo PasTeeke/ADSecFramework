@@ -33,6 +33,8 @@
         Seuils en mode snapshot (InactiveDays, MaxDomainAdmins...) ; en mode client, ceux du profil.
     .PARAMETER ExceptionsPath
         Fichier de dérogations ; en mode client, celui du profil par défaut.
+    .PARAMETER Tier0AssetsPath
+        Fichier d'actifs Tier 0 hors AD (Tier0Assets.psd1) ; en mode client, celui du profil par défaut.
     .PARAMETER Rule
         Limite l'audit à ces règles (identifiants ADSF-<CAT>-<NNN>).
     .EXAMPLE
@@ -76,6 +78,8 @@
 
         [string]$ExceptionsPath,
 
+        [string]$Tier0AssetsPath,
+
         [ValidatePattern('^ADSF-[A-Z]+-\d{3}$')]
         [string[]]$Rule
     )
@@ -97,7 +101,7 @@
                 $OutputPath = Split-Path -Path (Split-Path -Path $folder -Parent) -Parent
             }
             $OutputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
-            $result = Invoke-ADSFAuditCore -SnapshotPath $resolved -OutputPath $OutputPath -ExceptionsPath $ExceptionsPath -Thresholds $Thresholds -Rule $Rule -Context $null
+            $result = Invoke-ADSFAuditCore -SnapshotPath $resolved -OutputPath $OutputPath -ExceptionsPath $ExceptionsPath -Thresholds $Thresholds -Tier0AssetsPath $Tier0AssetsPath -Rule $Rule -Context $null
         }
         catch {
             $PSCmdlet.ThrowTerminatingError($_)
@@ -133,6 +137,9 @@
         if ([string]::IsNullOrEmpty($ExceptionsPath) -and $null -ne $context.Profile.PSObject.Properties['ExceptionsPath']) {
             $ExceptionsPath = [string]$context.Profile.ExceptionsPath
         }
+        if ([string]::IsNullOrEmpty($Tier0AssetsPath) -and $null -ne $context.Profile.PSObject.Properties['Tier0AssetsPath']) {
+            $Tier0AssetsPath = [string]$context.Profile.Tier0AssetsPath
+        }
         $profileThresholds = $null
         if ($null -ne $context.Profile.PSObject.Properties['Thresholds'] -and $null -ne $context.Profile.Thresholds) {
             $profileThresholds = @{}
@@ -145,7 +152,7 @@
         }
         Write-Progress -Activity 'ADSecFramework' -Status $script:Strings.StepSnapshot -PercentComplete 15
         $snapshot = New-ADSFSnapshot -Confirm:$false
-        $result = Invoke-ADSFAuditCore -SnapshotPath ([string]$snapshot.Path) -OutputPath ([string]$context.OutputPath) -ExceptionsPath $ExceptionsPath -Thresholds $profileThresholds -Rule $Rule -Context ([ordered]@{ Client = $context.Client; Mission = $context.MissionReference })
+        $result = Invoke-ADSFAuditCore -SnapshotPath ([string]$snapshot.Path) -OutputPath ([string]$context.OutputPath) -ExceptionsPath $ExceptionsPath -Thresholds $profileThresholds -Tier0AssetsPath $Tier0AssetsPath -Rule $Rule -Context ([ordered]@{ Client = $context.Client; Mission = $context.MissionReference })
     }
     catch {
         if ($opened) {

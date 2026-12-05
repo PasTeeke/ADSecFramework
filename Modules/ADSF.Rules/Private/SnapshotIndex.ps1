@@ -66,6 +66,7 @@ function New-ADSFIndexFromRecord {
         PrimaryMembers   = @{}
         DomainRecord     = $null
         DomainController = @()
+        AdditionalTier0  = @()
         Cache            = @{}
     }
     foreach ($entry in @($Manifest.Collections)) {

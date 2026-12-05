@@ -90,6 +90,11 @@
         $exceptionsPath = Resolve-ADSFConfiguredPath -Path ([string]$data['ExceptionsPath']) -BasePath ([System.IO.Path]::GetDirectoryName($fullPath))
     }
 
+    $tier0AssetsPath = $null
+    if ($data.Contains('Tier0AssetsPath') -and -not [string]::IsNullOrWhiteSpace([string]$data['Tier0AssetsPath'])) {
+        $tier0AssetsPath = Resolve-ADSFConfiguredPath -Path ([string]$data['Tier0AssetsPath']) -BasePath ([System.IO.Path]::GetDirectoryName($fullPath))
+    }
+
     $preferredDc = $null
     if (-not [string]::IsNullOrWhiteSpace([string]$data['Domain']['PreferredDC'])) {
         $preferredDc = [string]$data['Domain']['PreferredDC']
@@ -121,6 +126,7 @@
         Thresholds     = [pscustomobject]$thresholds
         Naming         = $naming
         ExceptionsPath = $exceptionsPath
+        Tier0AssetsPath = $tier0AssetsPath
         Warnings       = @($validation.Warnings)
     }
 

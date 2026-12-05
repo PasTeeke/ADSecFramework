@@ -68,6 +68,7 @@
     'ADSF.RULE.002' = @{ Category = 'InvalidData'; Message = 'Fiche de règle ignorée ''{0}'' : {1}' }
     'ADSF.RULE.004' = @{ Category = 'InvalidData'; Message = 'Fichier de dérogations absent ou non conforme ''{0}'' : {1}' }
     'ADSF.RULE.005' = @{ Category = 'ObjectNotFound'; Message = 'Aucune règle ne correspond à la sélection : {0}.' }
+    'ADSF.RULE.007' = @{ Category = 'InvalidData'; Message = 'Fichier d''actifs Tier 0 absent ou non conforme ''{0}'' : {1}' }
     'ADSF.RULE.006' = @{ Category = 'InvalidData'; Message = 'Le snapshot {0} ne contient pas la collection permissions : relancez la collecte avec ADSecFramework 0.4.0 ou plus pour calculer les chemins de contrôle.' }
 
     # --- ADSF.Audit : audit en une commande -----------------------------------

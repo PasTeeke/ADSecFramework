@@ -26,7 +26,7 @@ if ($null -eq $script:Strings) {
 $script:Utf8Bom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $true
 $script:StatusOrder = @{ NonCompliant = 0; Exception = 1; NotEvaluated = 2; Compliant = 3; NotApplicable = 4 }
 $script:SeverityOrder = @{ Critical = 0; High = 1; Medium = 2; Low = 3; Info = 4 }
-$script:CategoryOrder = @('PRIV', 'ACC', 'KRB', 'DC', 'GPO')
+$script:CategoryOrder = @('PRIV', 'ACL', 'ACC', 'KRB', 'DC', 'GPO', 'TIER', 'HYB')
 
 $privateFiles = @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath 'Private') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
 $publicFiles = @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath 'Public') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)

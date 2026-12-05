@@ -32,8 +32,8 @@ Describe 'Invoke-ADSFAudit -SnapshotPath' {
         }
     }
 
-    It 'évalue les 42 règles et calcule le score' {
-        $script:Result.RuleCount | Should -Be 42
+    It 'évalue les 54 règles et calcule le score' {
+        $script:Result.RuleCount | Should -Be 54
         $script:Result.Global | Should -Be 100
         $script:Result.NonCompliant | Should -BeGreaterThan 0
     }
@@ -41,7 +41,7 @@ Describe 'Invoke-ADSFAudit -SnapshotPath' {
     It 'relit le dernier audit d''une session et en vérifie les empreintes' {
         $read = Get-ADSFAuditResult -Path $script:Run
         $read.AuditId | Should -Be $script:Result.AuditId
-        @($read.Findings).Count | Should -Be 42
+        @($read.Findings).Count | Should -Be 54
     }
 
     It 'refuse un résultat modifié après l''audit (ADSF.AUD.004)' {
@@ -76,7 +76,7 @@ Describe 'Invoke-ADSFAudit -Client' {
         $context = Open-TestMission -Root (Join-Path -Path $TestDrive -ChildPath 'session')
         $result = Invoke-ADSFAudit -Client 'ClientA' -Confirm:$false 6>$null
         $result.Path | Should -BeLike (Join-Path -Path $context.OutputPath -ChildPath 'Audit/AUD-*')
-        $result.RuleCount | Should -Be 42
+        $result.RuleCount | Should -Be 54
         (Get-ADSFContext).RunId | Should -Be $context.RunId
     }
 
@@ -88,7 +88,7 @@ Describe 'Invoke-ADSFAudit -Client' {
     It 'ouvre puis ferme la session quand aucune n''est ouverte' {
         $environment = New-ADSFTestEnvironment -Root (Join-Path -Path $TestDrive -ChildPath 'seule')
         $result = Invoke-ADSFAudit -Client 'ClientA' -Credential (New-ADSFTestCredential) -SettingsPath $environment.SettingsPath -Confirm:$false 6>$null
-        $result.RuleCount | Should -Be 42
+        $result.RuleCount | Should -Be 54
         Test-Path -LiteralPath $result.ReportPath | Should -BeTrue
         Get-ADSFContext -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }

@@ -93,6 +93,7 @@
                 }
             }
             ExceptionsPath = @{ Type = 'String'; Nullable = $true; MinLength = 1; MaxLength = 240 }
+            Tier0AssetsPath = @{ Type = 'String'; Nullable = $true; MinLength = 1; MaxLength = 240 }
         }
     }
 }

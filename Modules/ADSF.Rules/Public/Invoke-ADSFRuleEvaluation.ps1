@@ -19,6 +19,8 @@
         Ne évalue que ces règles (Id, caractères génériques acceptés).
     .PARAMETER ExceptionsPath
         Fichier de dérogations du client (Exceptions.psd1).
+    .PARAMETER Tier0AssetsPath
+        Fichier d'actifs Tier 0 du client (Tier0Assets.psd1) : ces actifs deviennent des cibles du graphe des chemins de contrôle.
     .PARAMETER Thresholds
         Seuils de la fiche de mission (InactiveDays, KrbtgtPasswordMaxAgeDays...), prioritaires sur ceux des règles.
     .PARAMETER SkipIntegrityCheck
@@ -40,6 +42,8 @@
 
         [string]$ExceptionsPath,
 
+        [string]$Tier0AssetsPath,
+
         [System.Collections.IDictionary]$Thresholds,
 
         [switch]$SkipIntegrityCheck
@@ -57,6 +61,9 @@
         $exceptions = @()
         if (-not [string]::IsNullOrEmpty($ExceptionsPath)) {
             $exceptions = @(Read-ADSFExceptionFile -Path $ExceptionsPath)
+        }
+        if (-not [string]::IsNullOrEmpty($Tier0AssetsPath)) {
+            $index.AdditionalTier0 = @(Read-ADSFTier0AssetFile -Path $Tier0AssetsPath)
         }
         $rules = @(Get-ADSFRule -Id $Rule)
     }

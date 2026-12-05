@@ -49,7 +49,7 @@
                     Function = @{ Type = 'String'; Nullable = $true; Pattern = '^Test-ADSF[A-Za-z0-9]+$' }
                 }
             }
-            Collections       = @{ Type = 'StringArray'; Required = $true; ItemPattern = '^(topology|trusts|passwordpolicies|ous|users|computers|groups|serviceaccounts|gpos|gpolinks|sysvol|acls)$' }
+            Collections       = @{ Type = 'StringArray'; Required = $true; ItemPattern = '^(topology|trusts|passwordpolicies|ous|users|computers|groups|serviceaccounts|gpos|gpolinks|sysvol|acls|permissions|tier0hints)$' }
             Parameters        = @{ Type = 'Hashtable'; Required = $true; AllowUnknownKeys = $true }
             Remediation       = @{
                 Type             = 'Hashtable'

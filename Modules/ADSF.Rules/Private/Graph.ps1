@@ -313,6 +313,9 @@ function New-ADSFControlGraph {
         [string[]]$AdditionalTier0 = @()
     )
 
+    if (@($AdditionalTier0).Count -eq 0 -and $Index.ContainsKey('AdditionalTier0')) {
+        $AdditionalTier0 = @($Index.AdditionalTier0)
+    }
     $cacheKey = 'graph:' + ((@($AdditionalTier0) | ForEach-Object -Process { ([string]$_).ToLowerInvariant() } | Sort-Object) -join '|')
     if ($Index.Cache.ContainsKey($cacheKey)) {
         return $Index.Cache[$cacheKey]
@@ -483,9 +486,22 @@ function New-ADSFControlGraph {
             Add-ADSFGraphEdge -Graph $graph -From $scope -To $childScope -Kind 'GpoApplies'
         }
     }
+    $gpoByGuid = @{}
+    foreach ($data in Get-ADSFIndexRecord -Index $Index -Type 'GroupPolicy') {
+        if ($null -ne $data.PSObject.Properties['Guid'] -and -not [string]::IsNullOrEmpty([string]$data.Guid)) {
+            $gpoByGuid[([string]$data.Guid).ToLowerInvariant()] = ([string]$data.DistinguishedName).ToLowerInvariant()
+        }
+    }
     foreach ($link in Get-ADSFIndexRecord -Index $Index -Type 'GpoLink') {
         if ($link.Enabled -eq $false) { continue }
-        $gpo = ([string]$link.GpoDistinguishedName).ToLowerInvariant()
+        $gpo = $null
+        if ($null -ne $link.PSObject.Properties['GpoDistinguishedName'] -and -not [string]::IsNullOrEmpty([string]$link.GpoDistinguishedName)) {
+            $gpo = ([string]$link.GpoDistinguishedName).ToLowerInvariant()
+        }
+        elseif ($null -ne $link.PSObject.Properties['GpoGuid'] -and $gpoByGuid.ContainsKey(([string]$link.GpoGuid).ToLowerInvariant())) {
+            $gpo = $gpoByGuid[([string]$link.GpoGuid).ToLowerInvariant()]
+        }
+        if ($null -eq $gpo) { continue }
         $scope = 'scope:' + ([string]$link.ContainerDistinguishedName).ToLowerInvariant()
         if ($graph.Nodes.ContainsKey($gpo) -and $graph.Nodes.ContainsKey($scope)) {
             Add-ADSFGraphEdge -Graph $graph -From $gpo -To $scope -Kind 'GpoLink'
@@ -664,7 +680,11 @@ function New-ADSFControlGraph {
                 $serverKey = $hostKey[($server -split '\.')[0].ToLowerInvariant()]
             }
             if ($null -ne $serverKey) {
-                & $markTier0 $serverKey ($script:Strings.Tier0Server -f $reason)
+                $serverReason = $script:Strings.Tier0EntraConnectServer
+                if ([string]$hint.Kind -eq 'CertificationAuthority') {
+                    $serverReason = $script:Strings.Tier0CaServer
+                }
+                & $markTier0 $serverKey $serverReason
             }
             else {
                 $graph.UnresolvedHint.Add(('{0} ({1})' -f $server, $reason))
@@ -712,6 +732,43 @@ function New-ADSFControlGraph {
     return $graph
 }
 
+function Get-ADSFGraphReach {
+    <#
+    .SYNOPSIS
+        Parcours inversé depuis quelques cibles seulement : arc suivant vers ces cibles pour chaque objet qui les atteint sans passer par un autre actif Tier 0.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)]
+        [hashtable]$Graph,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Target
+    )
+
+    $next = @{}
+    $seen = @{}
+    $queue = [System.Collections.Generic.Queue[string]]::new()
+    foreach ($key in $Target) {
+        $seen[$key] = $true
+        $queue.Enqueue($key)
+    }
+    while ($queue.Count -gt 0) {
+        $current = $queue.Dequeue()
+        if (-not $Graph.Incoming.ContainsKey($current)) { continue }
+        foreach ($edge in @($Graph.Incoming[$current] | Sort-Object -Property From, Kind)) {
+            if ($seen.ContainsKey($edge.From)) { continue }
+            $seen[$edge.From] = $true
+            if ($Graph.Tier0.ContainsKey($edge.From)) { continue }
+            $next[$edge.From] = $edge
+            $queue.Enqueue($edge.From)
+        }
+    }
+    return $next
+}
+
 function Get-ADSFGraphPath {
     <#
     .SYNOPSIS
@@ -727,18 +784,23 @@ function Get-ADSFGraphPath {
         [hashtable]$Index,
 
         [Parameter(Mandatory)]
-        [hashtable]$Graph
+        [hashtable]$Graph,
+
+        [hashtable]$Next
     )
 
-    foreach ($key in @(Get-ADSFSortedList -InputObject @($Graph.Next.Keys))) {
+    if ($null -eq $Next) {
+        $Next = $Graph.Next
+    }
+    foreach ($key in @(Get-ADSFSortedList -InputObject @($Next.Keys))) {
         $node = $Graph.Nodes[$key]
         if ($script:GraphPrincipalTypes -notcontains $node.Type -or $node.Tier0) { continue }
-        $first = $Graph.Next[$key]
+        $first = $Next[$key]
         if (@('MemberOf', 'SidHistory') -contains $first.Kind) { continue }
         $steps = [System.Collections.Generic.List[object]]::new()
         $current = $key
-        while ($Graph.Next.ContainsKey($current)) {
-            $edge = $Graph.Next[$current]
+        while ($Next.ContainsKey($current)) {
+            $edge = $Next[$current]
             $steps.Add([pscustomobject]@{ From = $Graph.Nodes[$edge.From].Name; Kind = $edge.Kind; Detail = $edge.Detail; To = $Graph.Nodes[$edge.To].Name; ToDistinguishedName = $Graph.Nodes[$edge.To].DistinguishedName })
             $current = $edge.To
         }
@@ -752,6 +814,12 @@ function Get-ADSFGraphPath {
                 if (-not [string]::IsNullOrEmpty($_.Detail)) { $label = '{0} ({1})' -f $_.Kind, $_.Detail }
                 '-[{0}]-> {1}' -f $label, $_.To
             }) -join ' '
+        $sentences = foreach ($step in $steps) {
+            $format = $script:Strings[('Edge' + $step.Kind)]
+            if ([string]::IsNullOrEmpty($format)) { $format = '{0} -> {1}' }
+            $format -f $step.From, $step.To
+        }
+        $explanation = $script:Strings.PathExplanation -f (@($sentences) -join $script:Strings.PathSeparator), $target.Name, $target.Tier0Reason
         [pscustomobject]@{
             PSTypeName        = 'ADSF.ControlPath'
             Principal         = $node.Name
@@ -765,6 +833,7 @@ function Get-ADSFGraphPath {
             Hops              = $steps.Count
             Steps             = $steps.ToArray()
             Path              = ('{0} {1}' -f $node.Name, $text)
+            Explanation       = $explanation
         }
     }
 }

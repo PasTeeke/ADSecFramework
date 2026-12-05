@@ -71,6 +71,9 @@ function Invoke-ADSFAuditCore {
         [System.Collections.IDictionary]$Thresholds,
 
         [AllowNull()]
+        [string]$Tier0AssetsPath,
+
+        [AllowNull()]
         [string[]]$Rule,
 
         [AllowNull()]
@@ -89,6 +92,7 @@ function Invoke-ADSFAuditCore {
     $evaluation = @{ SnapshotPath = $SnapshotPath }
     if (-not [string]::IsNullOrEmpty($ExceptionsPath)) { $evaluation['ExceptionsPath'] = $ExceptionsPath }
     if ($null -ne $Thresholds) { $evaluation['Thresholds'] = $Thresholds }
+    if (-not [string]::IsNullOrEmpty($Tier0AssetsPath)) { $evaluation['Tier0AssetsPath'] = $Tier0AssetsPath }
     if ($null -ne $Rule -and $Rule.Count -gt 0) { $evaluation['Rule'] = $Rule }
     $findings = @(Invoke-ADSFRuleEvaluation @evaluation)
     $score = $findings | Measure-ADSFScore
@@ -127,6 +131,7 @@ function Invoke-ADSFAuditCore {
         RuleCount        = $catalog.Data.RuleCount
         FrameworkVersion = $version
         ExceptionsPath   = $ExceptionsPath
+        Tier0AssetsPath  = $Tier0AssetsPath
         Score            = $score
     }
     Write-ADSFAuditJson -Path (Join-Path -Path $auditPath -ChildPath 'findings.json') -InputObject $findings

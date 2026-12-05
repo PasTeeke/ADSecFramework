@@ -19,6 +19,16 @@ Fiches générées par Export-ADSFRuleDocumentation à partir de Rules/Catalog :
 | [ADSF-ACC-011](ADSF-ACC-011.md) | Comptes privilégiés sans préauthentification Kerberos | Critical |
 | [ADSF-ACC-012](ADSF-ACC-012.md) | Historique de SID suspect | Critical |
 
+## ACL
+
+| Règle | Intitulé | Gravité |
+| --- | --- | --- |
+| [ADSF-ACL-001](ADSF-ACL-001.md) | Chemin de contrôle vers le Tier 0 depuis une identité hors Tier 0 | Critical |
+| [ADSF-ACL-002](ADSF-ACL-002.md) | Droits de réplication des secrets (DCSync) hors Tier 0 | Critical |
+| [ADSF-ACL-003](ADSF-ACL-003.md) | Permissions dangereuses sur AdminSDHolder | Critical |
+| [ADSF-ACL-004](ADSF-ACL-004.md) | Propriétaire hors Tier 0 sur un actif Tier 0 | High |
+| [ADSF-ACL-006](ADSF-ACL-006.md) | Héritage des GPO bloqué sur une OU qui contient des comptes privilégiés | Medium |
+
 ## DC
 
 | Règle | Intitulé | Gravité |
@@ -40,6 +50,14 @@ Fiches générées par Export-ADSFRuleDocumentation à partir de Rules/Catalog :
 | [ADSF-GPO-004](ADSF-GPO-004.md) | Incohérence entre annuaire et SYSVOL pour une GPO | Low |
 | [ADSF-GPO-005](ADSF-GPO-005.md) | Droit de modifier une GPO du domaine ou des DC hors Tier 0 | High |
 | [ADSF-GPO-006](ADSF-GPO-006.md) | Paramètres contradictoires entre GPO liées au même conteneur | Low |
+
+## HYB
+
+| Règle | Intitulé | Gravité |
+| --- | --- | --- |
+| [ADSF-HYB-001](ADSF-HYB-001.md) | Serveur ou compte de synchronisation Entra exposé hors Tier 0 | Critical |
+| [ADSF-HYB-002](ADSF-HYB-002.md) | Droits de réplication des comptes de synchronisation Entra | Medium |
+| [ADSF-HYB-003](ADSF-HYB-003.md) | Clé Kerberos du compte AZUREADSSOACC ancienne | Medium |
 
 ## KRB
 
@@ -68,3 +86,12 @@ Fiches générées par Export-ADSFRuleDocumentation à partir de Rules/Catalog :
 | [ADSF-PRIV-008](ADSF-PRIV-008.md) | adminCount sur un compte qui n'est plus privilégié | Low |
 | [ADSF-PRIV-009](ADSF-PRIV-009.md) | Mot de passe ancien sur un compte privilégié | Medium |
 | [ADSF-PRIV-010](ADSF-PRIV-010.md) | Boucles d'imbrication de groupes | Low |
+
+## TIER
+
+| Règle | Intitulé | Gravité |
+| --- | --- | --- |
+| [ADSF-TIER-001](ADSF-TIER-001.md) | Compte d'administration du Tier 0 hors de l'OU du Tier 0 | High |
+| [ADSF-TIER-002](ADSF-TIER-002.md) | Groupe d'un tier imbriqué dans un groupe d'un autre tier | High |
+| [ADSF-TIER-003](ADSF-TIER-003.md) | GPO de restriction d'ouverture de session absentes ou non liées | High |
+| [ADSF-TIER-004](ADSF-TIER-004.md) | Connexions d'un compte Tier 0 sur un actif Tier 1 ou Tier 2 | Critical |

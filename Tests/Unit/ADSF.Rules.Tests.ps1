@@ -43,6 +43,14 @@ BeforeAll {
         $dc.DistinguishedName = 'CN=DC01,OU=Domain Controllers,{0}' -f $script:Dn
         $pc = New-TestAccount -Name 'PC01$' -Rid '1101' -Container 'CN=Computers' -Flags @('WORKSTATION_TRUST_ACCOUNT') -Extra @{ PrimaryGroupId = 515 }
         $pc.DistinguishedName = 'CN=PC01,CN=Computers,{0}' -f $script:Dn
+        # Identité hybride saine : serveur Entra Connect SYNC01, compte MSOL_ sans droits de réplication, clé SSO récente.
+        $sync = New-TestAccount -Name 'SYNC01$' -Rid '1103' -Container 'CN=Computers' -Flags @('WORKSTATION_TRUST_ACCOUNT') -Extra @{ PrimaryGroupId = 515; DnsHostName = 'sync01.lab.test' }
+        $sync.DistinguishedName = 'CN=SYNC01,CN=Computers,{0}' -f $script:Dn
+        $msol = New-TestAccount -Name 'MSOL_abc' -Rid '1104'
+        $hints = @(
+            [pscustomobject]@{ Kind = 'EntraConnectAccount'; Name = 'MSOL_abc'; DistinguishedName = $msol.DistinguishedName; ObjectGuid = $null; Sid = $msol.Sid; ServerName = 'SYNC01'; PasswordLastSet = $null }
+            [pscustomobject]@{ Kind = 'EntraSsoAccount'; Name = 'AZUREADSSOACC$'; DistinguishedName = ('CN=AZUREADSSOACC,CN=Computers,{0}' -f $script:Dn); ObjectGuid = $null; Sid = "$script:Sid-1105"; ServerName = $null; PasswordLastSet = '2026-11-20T00:00:00.000Z' }
+        )
         $domainAdmins = New-TestGroup -Name 'grp512' -Sid "$script:Sid-512" -Key 'D-512' -Members @($admin.DistinguishedName)
         $groups = @(
             $domainAdmins
@@ -62,8 +70,8 @@ BeforeAll {
         $guid = '{11111111-1111-1111-1111-111111111111}'
         $gpoDn = 'CN={0},CN=Policies,CN=System,{1}' -f $guid, $script:Dn
         return @{
-            Users            = [System.Collections.Generic.List[object]]@($admin, $krbtgt, $alice)
-            Computers        = [System.Collections.Generic.List[object]]@($dc, $pc)
+            Users            = [System.Collections.Generic.List[object]]@($admin, $krbtgt, $alice, $msol)
+            Computers        = [System.Collections.Generic.List[object]]@($dc, $pc, $sync)
             Groups           = [System.Collections.Generic.List[object]]$groups
             Domain           = [pscustomobject]@{ DnsRoot = 'lab.test'; DistinguishedName = $script:Dn; Sid = $script:Sid; MachineAccountQuota = 0; DomainControllersContainer = ('OU=Domain Controllers,{0}' -f $script:Dn) }
             DomainController = [pscustomobject]@{ Name = 'DC01'; HostName = 'dc01.lab.test'; WindowsServerVersion = '2022'; OperatingSystemBuild = 20348 }
@@ -71,6 +79,11 @@ BeforeAll {
             Gpos             = [System.Collections.Generic.List[object]]@([pscustomobject]@{ Guid = $guid; DisplayName = 'GPO-Domaine'; DistinguishedName = $gpoDn; ObjectGuid = [guid]::NewGuid().ToString(); UserVersion = 1; ComputerVersion = 1; MachineExtensionNames = '[{x}]'; UserExtensionNames = $null })
             Links            = [System.Collections.Generic.List[object]]@([pscustomobject]@{ ContainerDistinguishedName = $script:Dn; GpoGuid = $guid; Enabled = $true; LinkOrder = 1 })
             Sysvol           = [System.Collections.Generic.List[object]]@([pscustomobject]@{ Guid = $guid; Path = ('\\lab.test\SYSVOL\lab.test\Policies\{0}' -f $guid); FolderExists = $true; HasGroupPolicyContainer = $true; UserVersion = 1; ComputerVersion = 1; SecurityTemplate = [pscustomobject]@{ 'System Access' = [pscustomobject]@{ MinimumPasswordLength = '14' } }; Preferences = @() })
+            Hints            = [System.Collections.Generic.List[object]]$hints
+            Ous              = [System.Collections.Generic.List[object]]::new()
+            Permissions      = [System.Collections.Generic.List[object]]@(
+                [pscustomobject]@{ DistinguishedName = $script:Dn; ObjectGuid = $null; Sid = $null; ObjectClass = 'domainDNS'; Owner = 'S-1-5-32-544'; DaclProtected = $false; AceCount = 4; Aces = @() }
+            )
             Acls             = [System.Collections.Generic.List[object]]@([pscustomobject]@{ DistinguishedName = $gpoDn; Reason = 'GroupPolicy'; Sddl = 'O:DAG:DAD:(A;;GA;;;DA)(A;;GA;;;SY)(A;;GR;;;AU)' })
         }
     }
@@ -78,12 +91,13 @@ BeforeAll {
     function script:Invoke-TestRule {
         param([string]$RuleId, [hashtable]$Data, [hashtable]$Thresholds, [object[]]$Exceptions = @(), [string[]]$MissingCollection = @())
         $records = [System.Collections.Generic.List[object]]::new()
-        foreach ($pair in @(@('User', 'Users'), @('Computer', 'Computers'), @('Group', 'Groups'), @('GroupPolicy', 'Gpos'), @('GpoLink', 'Links'), @('SysvolPolicy', 'Sysvol'), @('Acl', 'Acls'))) {
+        foreach ($pair in @(@('User', 'Users'), @('Computer', 'Computers'), @('Group', 'Groups'), @('Tier0Hint', 'Hints'), @('Permission', 'Permissions'), @('OrganizationalUnit', 'Ous'), @('GroupPolicy', 'Gpos'), @('GpoLink', 'Links'), @('SysvolPolicy', 'Sysvol'), @('Acl', 'Acls'))) {
             foreach ($item in $Data[$pair[1]]) { $records.Add([pscustomobject]@{ Type = $pair[0]; Data = $item }) }
         }
         $records.Add([pscustomobject]@{ Type = 'Domain'; Data = $Data.Domain })
         $records.Add([pscustomobject]@{ Type = 'DomainController'; Data = $Data.DomainController })
         $records.Add([pscustomobject]@{ Type = 'PasswordPolicy'; Data = $Data.Policy })
+        $records.Add([pscustomobject]@{ Type = 'PermissionFilter'; Data = [pscustomobject]@{ Version = '1.0'; SkippedSids = @('S-1-5-18', 'S-1-5-32-544', "$script:Sid-512", "$script:Sid-519") } })
         $collections = @('topology', 'trusts', 'passwordpolicies', 'ous', 'users', 'computers', 'groups', 'serviceaccounts', 'gpos', 'gpolinks', 'sysvol', 'acls', 'permissions', 'tier0hints') | ForEach-Object -Process {
             $status = 'Collected'
             if ($MissingCollection -contains $_) { $status = 'Failed' }
@@ -113,11 +127,11 @@ AfterAll {
 }
 
 Describe 'Catalogue de règles' {
-    It 'est conforme : 42 règles, une fonction de détection par règle de niveau annuaire' {
+    It 'est conforme : 54 règles, une fonction de détection par règle de niveau annuaire' {
         $result = Test-ADSFRuleCatalog
         $result.Status | Should -Be 'Pass'
-        $result.Data.RuleCount | Should -Be 42
-        @(Get-ADSFRule).Count | Should -Be 42
+        $result.Data.RuleCount | Should -Be 54
+        @(Get-ADSFRule).Count | Should -Be 54
     }
 
     It 'référence chaque point de contrôle ANSSI sur la liste officielle, avec un niveau de 1 à 5' {
@@ -157,7 +171,7 @@ Describe 'Catalogue de règles' {
     It 'produit des fiches Markdown identiques à celles du dépôt (docs/Rules)' {
         $target = Join-Path -Path $TestDrive -ChildPath 'docs'
         $files = @(Export-ADSFRuleDocumentation -Path $target -Confirm:$false)
-        $files.Count | Should -Be 43
+        $files.Count | Should -Be 55
         foreach ($file in $files) {
             $committed = Join-Path -Path (Join-Path -Path $script:RepositoryRoot -ChildPath 'docs/Rules') -ChildPath $file.Name
             Test-Path -LiteralPath $committed | Should -BeTrue -Because $file.Name
@@ -175,7 +189,24 @@ Describe 'Règles de niveau annuaire : annuaire sain' {
 
     It '<_> est conforme sur un annuaire sain' -ForEach $script:DirectoryRules {
         $finding = Invoke-TestRule -RuleId $_ -Data (New-TestData)
-        $finding.Status | Should -Be 'Compliant' -Because ([string]$finding.Cause)
+        $expected = 'Compliant'
+        # Les règles TIER demandent un modèle de tiering déclaré (lot 5).
+        if ($_ -like 'ADSF-TIER-*') { $expected = 'NotApplicable' }
+        $finding.Status | Should -Be $expected -Because ([string]$finding.Cause)
+    }
+
+    It 'sort les règles HYB en Non applicable sans indice d''identité hybride' {
+        $data = New-TestData
+        $data.Hints.Clear()
+        foreach ($rule in @('ADSF-HYB-001', 'ADSF-HYB-002', 'ADSF-HYB-003')) {
+            (Invoke-TestRule -RuleId $rule -Data $data).Status | Should -Be 'NotApplicable'
+        }
+    }
+
+    It 'ne conclut pas sans la collection permissions : règles ACL Non évaluées' {
+        $finding = Invoke-TestRule -RuleId 'ADSF-ACL-001' -Data (New-TestData) -MissingCollection @('permissions')
+        $finding.Status | Should -Be 'NotEvaluated'
+        $finding.Cause | Should -Match 'permissions'
     }
 }
 
@@ -220,6 +251,14 @@ Describe 'Règles de niveau annuaire : un écart à la fois' {
             @{ Rule = 'ADSF-GPO-003'; Change = { param($d) $d.Gpos[0].MachineExtensionNames = $null; $d.Gpos[0].UserVersion = 0; $d.Gpos[0].ComputerVersion = 0 } }
             @{ Rule = 'ADSF-GPO-004'; Change = { param($d) $d.Sysvol[0].UserVersion = 2 } }
             @{ Rule = 'ADSF-GPO-005'; Change = { param($d) $d.Acls[0].Sddl = 'O:DAG:DAD:(A;;GA;;;DA)(A;;GA;;;SY)(A;;GR;;;AU)(A;;RPWP;;;S-1-5-21-1-2-3-1100)' } }
+            @{ Rule = 'ADSF-ACL-001'; Change = { param($d) $d.Permissions.Add([pscustomobject]@{ DistinguishedName = 'CN=grp512,CN=Users,DC=lab,DC=test'; ObjectGuid = $null; Sid = 'S-1-5-21-1-2-3-512'; ObjectClass = 'group'; Owner = 'S-1-5-21-1-2-3-512'; DaclProtected = $true; AceCount = 1; Aces = @([pscustomobject]@{ Kind = 'Allow'; Sid = 'S-1-5-21-1-2-3-1100'; Mask = 0x10000000; Rights = @('GenericAll'); ObjectType = $null; ObjectTypeName = $null; InheritedObjectType = $null; InheritedObjectTypeName = $null; Inherited = $false; InheritOnly = $false; Inheritable = $false }) }) } }
+            @{ Rule = 'ADSF-ACL-002'; Change = { param($d) $d.Permissions[0].Aces = @(foreach ($n in @('DS-Replication-Get-Changes', 'DS-Replication-Get-Changes-All')) { [pscustomobject]@{ Kind = 'Allow'; Sid = 'S-1-5-21-1-2-3-1100'; Mask = 0x100; Rights = @('ExtendedRight'); ObjectType = $null; ObjectTypeName = $n; InheritedObjectType = $null; InheritedObjectTypeName = $null; Inherited = $false; InheritOnly = $false; Inheritable = $false } }) } }
+            @{ Rule = 'ADSF-ACL-003'; Change = { param($d) $d.Permissions.Add([pscustomobject]@{ DistinguishedName = 'CN=AdminSDHolder,CN=System,DC=lab,DC=test'; ObjectGuid = $null; Sid = $null; ObjectClass = 'container'; Owner = 'S-1-5-21-1-2-3-512'; DaclProtected = $true; AceCount = 1; Aces = @([pscustomobject]@{ Kind = 'Allow'; Sid = 'S-1-5-21-1-2-3-1100'; Mask = 0x40000; Rights = @('WriteDacl'); ObjectType = $null; ObjectTypeName = $null; InheritedObjectType = $null; InheritedObjectTypeName = $null; Inherited = $false; InheritOnly = $false; Inheritable = $false }) }) } }
+            @{ Rule = 'ADSF-ACL-004'; Change = { param($d) $d.Permissions.Add([pscustomobject]@{ DistinguishedName = 'CN=grp512,CN=Users,DC=lab,DC=test'; ObjectGuid = $null; Sid = 'S-1-5-21-1-2-3-512'; ObjectClass = 'group'; Owner = 'S-1-5-21-1-2-3-1100'; DaclProtected = $true; AceCount = 0; Aces = @() }) } }
+            @{ Rule = 'ADSF-ACL-006'; Change = { param($d) $d.Ous.Add([pscustomobject]@{ DistinguishedName = 'CN=Users,DC=lab,DC=test'; Name = 'Users'; BlockInheritance = $true }) } }
+            @{ Rule = 'ADSF-HYB-001'; Change = { param($d) $d.Permissions.Add([pscustomobject]@{ DistinguishedName = 'CN=SYNC01,CN=Computers,DC=lab,DC=test'; ObjectGuid = $null; Sid = 'S-1-5-21-1-2-3-1103'; ObjectClass = 'computer'; Owner = 'S-1-5-21-1-2-3-1100'; DaclProtected = $false; AceCount = 0; Aces = @() }) } }
+            @{ Rule = 'ADSF-HYB-002'; Change = { param($d) $d.Permissions[0].Aces = @(foreach ($n in @('DS-Replication-Get-Changes', 'DS-Replication-Get-Changes-All')) { [pscustomobject]@{ Kind = 'Allow'; Sid = 'S-1-5-21-1-2-3-1104'; Mask = 0x100; Rights = @('ExtendedRight'); ObjectType = $null; ObjectTypeName = $n; InheritedObjectType = $null; InheritedObjectTypeName = $null; Inherited = $false; InheritOnly = $false; Inheritable = $false } }) } }
+            @{ Rule = 'ADSF-HYB-003'; Change = { param($d) $d.Hints[1].PasswordLastSet = '2026-01-01T00:00:00.000Z' } }
             @{ Rule = 'ADSF-GPO-006'; Change = { param($d) $guid = '{33333333-3333-3333-3333-333333333333}'; $d.Links.Add([pscustomobject]@{ ContainerDistinguishedName = 'DC=lab,DC=test'; GpoGuid = $guid; Enabled = $true; LinkOrder = 2 }); $d.Sysvol.Add([pscustomobject]@{ Guid = $guid; Path = 'x'; FolderExists = $true; HasGroupPolicyContainer = $true; UserVersion = 1; ComputerVersion = 1; SecurityTemplate = [pscustomobject]@{ 'System Access' = [pscustomobject]@{ MinimumPasswordLength = '8' } }; Preferences = @() }) } }
         )
         foreach ($case in $script:Cases) {
@@ -237,7 +276,7 @@ Describe 'Règles de niveau annuaire : un écart à la fois' {
     }
 
     It 'couvre toutes les règles de niveau annuaire' -ForEach @(@{ Covered = @($script:Cases | ForEach-Object -Process { $_.Rule }) }) {
-        foreach ($rule in Get-ADSFRule | Where-Object -FilterScript { $_.Detection.Level -eq 'Directory' }) {
+        foreach ($rule in Get-ADSFRule | Where-Object -FilterScript { $_.Detection.Level -eq 'Directory' -and $_.Category -ne 'TIER' }) {
             $Covered | Should -Contain $rule.Id
         }
     }
@@ -291,7 +330,7 @@ Describe 'Moteur d''évaluation' {
 
     It 'évalue le snapshot de référence et lève ADSF.RULE.005 pour une sélection vide' {
         $findings = @(Invoke-ADSFRuleEvaluation -SnapshotPath $script:FixturePath -SkipIntegrityCheck)
-        $findings.Count | Should -Be 42
+        $findings.Count | Should -Be 54
         ($findings | Where-Object -FilterScript { $_.RuleId -eq 'ADSF-GPO-001' }).Status | Should -Be 'NonCompliant'
         { Invoke-ADSFRuleEvaluation -SnapshotPath $script:FixturePath -SkipIntegrityCheck -Rule 'ADSF-XXX-001' } | Should -Throw -ErrorId 'ADSF.RULE.005*'
     }
@@ -300,6 +339,31 @@ Describe 'Moteur d''évaluation' {
         $path = Join-Path -Path $TestDrive -ChildPath 'Exceptions.psd1'
         [System.IO.File]::WriteAllText($path, "@{ SchemaVersion = '1.0'; Exceptions = @(@{ RuleId = 'ADSF-ACC-005' }) }", (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $true))
         { Invoke-ADSFRuleEvaluation -SnapshotPath $script:FixturePath -SkipIntegrityCheck -ExceptionsPath $path } | Should -Throw -ErrorId 'ADSF.RULE.004*'
+    }
+}
+
+Describe 'Actifs Tier 0 déclarés (Tier0Assets.psd1)' {
+    It 'traite un actif déclaré comme cible du graphe' {
+        (Invoke-ADSFRuleEvaluation -SnapshotPath $script:FixturePath -Rule 'ADSF-ACL-004').Status | Should -Be 'Compliant'
+        $path = Join-Path -Path $TestDrive -ChildPath 'Tier0Assets.psd1'
+        Set-Content -LiteralPath $path -Encoding UTF8 -Value @'
+@{
+    SchemaVersion = '1.0'
+    Assets        = @(
+        @{ Name = 'PC042'; Identity = 'pc042.corp.exemple.fr'; Role = 'Supervision'; Justification = 'Poste de supervision des contrôleurs de domaine.' }
+    )
+}
+'@
+        $finding = Invoke-ADSFRuleEvaluation -SnapshotPath $script:FixturePath -Rule 'ADSF-ACL-004' -Tier0AssetsPath $path
+        $finding.Status | Should -Be 'NonCompliant'
+        $finding.Affected[0].Name | Should -Be 'PC042$'
+        $finding.Affected[0].Detail | Should -Match 'j\.martin'
+    }
+
+    It 'refuse un fichier non conforme (ADSF.RULE.007)' {
+        $path = Join-Path -Path $TestDrive -ChildPath 'Tier0Assets-ko.psd1'
+        Set-Content -LiteralPath $path -Encoding UTF8 -Value "@{ SchemaVersion = '1.0'; Assets = @(@{ Name = 'X'; Identity = 'x.test'; Role = 'Inconnu'; Justification = 'trop court' }) }"
+        { Invoke-ADSFRuleEvaluation -SnapshotPath $script:FixturePath -Rule 'ADSF-ACL-004' -Tier0AssetsPath $path } | Should -Throw -ErrorId 'ADSF.RULE.007*'
     }
 }
 
