@@ -53,6 +53,11 @@ ni écriture dans l'annuaire.
   `Compare-Object -Property` sans effet (vu sur labo). Ce sont désormais des objets
   `ADSF.SnapshotCollection`, comme dans le manifeste relu.
 
+- `Get-ADSFDirectoryAccount` (ADSF.Core, lot 0) demandait l'attribut construit `tokenGroups`
+  dans la recherche du compte ; un vrai DC le refuse (« prise en charge que pour les recherches
+  de base ») et le contrôle de moindre privilège déclarait le compte introuvable. `tokenGroups`
+  est désormais lu par une lecture de base sur le DN du compte. Test qui imite ce refus.
+
 ### Retiré
 
 - `ADSF.Collect`, livré le même jour sans note de conception, remplacé par Discovery et

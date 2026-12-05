@@ -127,3 +127,7 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   archive. Reste ouvert : avertissement LeastPrivilege « compte LAB\audit introuvable » alors que le
   compte existe (bug probable de Get-ADSFDirectoryAccount, lot 0, diagnostic demandé) ; comparaison
   des empreintes des deux snapshots à refaire (Collections renvoyées en dictionnaires, corrigé).
+- Labo, suite : les deux snapshots ont des empreintes identiques pour les 12 collections, toutes
+  Collected (critère de sortie du lot 1 atteint). Cause de l'avertissement LeastPrivilege trouvée :
+  tokenGroups demandé dans une recherche, refusé par le DC. Corrigé (lecture de base), à confirmer
+  sur le labo.

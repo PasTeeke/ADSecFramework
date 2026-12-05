@@ -116,6 +116,8 @@ function Get-ADSFDirectoryAccount {
         Les groupes viennent de l'attribut construit tokenGroups ; s'il est illisible, de la
         recherche récursive des appartenances (LDAP_MATCHING_RULE_IN_CHAIN). Le groupe
         principal est ajouté à partir de primaryGroupID.
+        tokenGroups n'est renvoyé que par une lecture de base d'un objet : il est lu à part, sur
+        le DN du compte, et jamais dans la recherche par nom (refusée par l'annuaire).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -130,7 +132,7 @@ function Get-ADSFDirectoryAccount {
 
     Assert-ADSFActiveDirectoryModule
     $parameters = Get-ADSFDirectoryParameter -Server $Server
-    $properties = @('objectSid', 'tokenGroups', 'primaryGroupID', 'userPrincipalName', 'sAMAccountName', 'distinguishedName')
+    $properties = @('objectSid', 'primaryGroupID', 'userPrincipalName', 'sAMAccountName', 'distinguishedName')
 
     if ($Identity.Contains('@')) {
         $escaped = $Identity.Replace("'", "''")
@@ -147,13 +149,16 @@ function Get-ADSFDirectoryAccount {
     $groupSids = [System.Collections.Generic.List[string]]::new()
     $source = 'tokenGroups'
     try {
-        foreach ($sid in @($user.tokenGroups)) {
+        $token = Get-ADObject -SearchBase ([string]$user.DistinguishedName) -SearchScope Base -LDAPFilter '(objectClass=*)' -Properties 'tokenGroups' @parameters |
+            Select-Object -First 1
+        foreach ($sid in @($token.tokenGroups)) {
             if ($null -ne $sid) {
                 $groupSids.Add([string]$sid.Value)
             }
         }
     }
     catch {
+        Write-Verbose -Message $_.Exception.Message
         $groupSids.Clear()
     }
     if ($groupSids.Count -eq 0) {

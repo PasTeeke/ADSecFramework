@@ -704,3 +704,66 @@ Describe 'Remove-ADSFMissionData' {
         }
     }
 }
+
+Describe 'Get-ADSFDirectoryAccount - lecture de tokenGroups' {
+    BeforeAll {
+        # Cmdlets ActiveDirectory simulées dans la portée d'ADSF.Core. Comme un vrai DC,
+        # l'annuaire refuse tokenGroups dans une recherche qui n'est pas une lecture de base.
+        InModuleScope -ModuleName 'ADSF.Core' -ScriptBlock {
+            $script:TestDomainSid = 'S-1-5-21-1004336348-1177238915-682003330'
+            $script:TestCalls = [System.Collections.Generic.List[string]]::new()
+            function script:Get-ADUser {
+                param($Identity, $Filter, $Properties, $Server, $Credential, $ErrorAction)
+                $null = $Identity, $Filter, $Server, $Credential, $ErrorAction
+                $script:TestCalls.Add(('Get-ADUser {0}' -f (@($Properties) -join ',')))
+                if (@($Properties) -contains 'tokenGroups') {
+                    throw 'L''opération de recherche demandée n''est prise en charge que pour les recherches de base'
+                }
+                [pscustomobject]@{
+                    SamAccountName    = 'audit'
+                    UserPrincipalName = 'audit@corp.exemple.fr'
+                    DistinguishedName = 'CN=audit,CN=Users,DC=corp,DC=exemple,DC=fr'
+                    SID               = [pscustomobject]@{ Value = ('{0}-1105' -f $script:TestDomainSid) }
+                    primaryGroupID    = 513
+                }
+            }
+            function script:Get-ADObject {
+                param($SearchBase, $SearchScope, $LDAPFilter, $Properties, $Server, $Credential, $ErrorAction)
+                $null = $LDAPFilter, $Server, $Credential, $ErrorAction
+                $script:TestCalls.Add(('Get-ADObject {0} {1} {2}' -f $SearchScope, $SearchBase, (@($Properties) -join ',')))
+                if (@($Properties) -contains 'tokenGroups' -and $SearchScope -ne 'Base') {
+                    throw 'L''opération de recherche demandée n''est prise en charge que pour les recherches de base'
+                }
+                [pscustomobject]@{ tokenGroups = @([pscustomobject]@{ Value = ('{0}-512' -f $script:TestDomainSid) }, [pscustomobject]@{ Value = 'S-1-5-32-544' }) }
+            }
+            function script:Get-ADGroup {
+                param($LDAPFilter, $Server, $Credential, $ErrorAction)
+                $null = $LDAPFilter, $Server, $Credential, $ErrorAction
+                $script:TestCalls.Add('Get-ADGroup')
+            }
+        }
+        Mock -ModuleName 'ADSF.Core' -CommandName 'Assert-ADSFActiveDirectoryModule' -MockWith { }
+    }
+
+    AfterAll {
+        InModuleScope -ModuleName 'ADSF.Core' -ScriptBlock {
+            Remove-Item -Path 'Function:\Get-ADUser', 'Function:\Get-ADObject', 'Function:\Get-ADGroup' -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'lit tokenGroups par une lecture de base du DN, jamais dans la recherche du compte' {
+        $account = InModuleScope -ModuleName 'ADSF.Core' -ScriptBlock {
+            $script:TestCalls.Clear()
+            Get-ADSFDirectoryAccount -Identity 'CORP\audit' -Server 'dc01.corp.exemple.fr' -DomainSid $script:TestDomainSid
+        }
+        $calls = @(InModuleScope -ModuleName 'ADSF.Core' -ScriptBlock { $script:TestCalls.ToArray() })
+        $account | Should -Not -BeNullOrEmpty
+        $account.GroupSource | Should -Be 'tokenGroups'
+        @($account.GroupSids) | Should -Contain 'S-1-5-21-1004336348-1177238915-682003330-512'
+        @($account.GroupSids) | Should -Contain 'S-1-5-32-544'
+        @($account.GroupSids) | Should -Contain 'S-1-5-21-1004336348-1177238915-682003330-513'
+        $calls[0] | Should -Not -Match 'tokenGroups'
+        $calls | Should -Contain 'Get-ADObject Base CN=audit,CN=Users,DC=corp,DC=exemple,DC=fr tokenGroups'
+        $calls | Should -Not -Contain 'Get-ADGroup'
+    }
+}
