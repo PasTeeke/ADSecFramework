@@ -136,7 +136,9 @@ foreach ($computer in @('LAB-UNCONST', 'LAB-KCD')) {
 }
 Set-ADComputer -Identity 'LAB-UNCONST' -TrustedForDelegation $true
 $dc = Get-ADDomainController -Discover -DomainName $adDomain.DNSRoot
-Set-ADComputer -Identity 'LAB-KCD' -Replace @{ 'msDS-AllowedToDelegateTo' = @(('ldap/{0}' -f $dc.HostName)) }
+# -Discover renvoie HostName sous forme de collection : en extraire la chaîne, sinon -f écrit le nom du type.
+$dcHostName = [string](@($dc.HostName)[0])
+Set-ADComputer -Identity 'LAB-KCD' -Replace @{ 'msDS-AllowedToDelegateTo' = @(('ldap/{0}' -f $dcHostName)) }
 
 foreach ($group in @('lab-grp-a', 'lab-grp-b')) {
     if (-not (Get-ADGroup -Filter "SamAccountName -eq '$group'" -ErrorAction SilentlyContinue)) {
