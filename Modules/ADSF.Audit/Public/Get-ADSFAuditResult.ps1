@@ -39,7 +39,8 @@
         $manifestPath = Join-Path -Path $folder -ChildPath 'manifest.json'
         $manifest = [System.IO.File]::ReadAllText($manifestPath, $script:Utf8NoBom) | ConvertFrom-Json
         $problems = [System.Collections.Generic.List[string]]::new()
-        foreach ($name in $script:AuditFiles) {
+        $expectedFiles = @($script:AuditFiles) + @($script:AuditOptionalFiles | Where-Object -FilterScript { $null -ne $manifest.Files.PSObject.Properties[$_] })
+        foreach ($name in $expectedFiles) {
             $file = Join-Path -Path $folder -ChildPath $name
             $expected = $null
             if ($null -ne $manifest.Files.PSObject.Properties[$name]) { $expected = [string]$manifest.Files.$name }

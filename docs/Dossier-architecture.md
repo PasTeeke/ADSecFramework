@@ -159,7 +159,7 @@ L'annuaire ne dit pas directement quel serveur est un équivalent Tier 0, mais i
 | Exchange | Groupes Exchange Windows Permissions et Exchange Trusted Subsystem, et leurs droits sur la racine du domaine |
 | Tout autre principal | Chemin vers le Tier 0 révélé par le graphe de contrôle |
 
-- Déclaration manuelle dans Config/Tier0Assets.psd1 pour ce que l'AD ne révèle pas : hyperviseurs des DC, sauvegarde, supervision, EDR, coffres de mots de passe, que le modèle Microsoft classe aussi en Tier 0.
+- Déclaration manuelle dans le fichier Tier0Assets du client (`Tier0AssetsPath` du profil, schéma `Tier0Assets`) pour ce que l'AD ne révèle pas : hyperviseurs des DC, sauvegarde, supervision, EDR, coffres de mots de passe, que le modèle Microsoft classe aussi en Tier 0.
 - Contrôles : actif Tier 0 hors de Tier0\\Serveurs ; GPO appliquées modifiables par une identité non T0 ; délégation non contrainte ; administrateurs locaux hors T0 (niveau hôte) ; ancienneté de la clé Kerberos d'AZUREADSSOACC ; droits de réplication du compte de synchronisation, légitimes mais à porter en dérogation et à traiter comme un secret Tier 0.
 - Migration : déplacement vers Tier0\\Serveurs par un plan dédié de criticité Critique, puisque les GPO appliquées au serveur changent.
 
@@ -184,6 +184,8 @@ ADSF construit, à partir du snapshot, un graphe dont les nœuds sont les compte
 - Bruit : les ACE identiques au descripteur par défaut du schéma et les principaux attendus (SYSTEM, contrôleurs de domaine, groupes T0) sont filtrés.
 - Performance sous PowerShell 5.1 : dictionnaires indexés par SID et GUID, seules les ACE à droits dangereux sont conservées ; le temps de calcul est mesuré au labo sur un AD peuplé et l'objectif fixé au lot 3a.
 - Usages : constats de la catégorie ACL ; Test-ADSFTierSeparation après migration (aucun chemin de T1 ou T2 vers T0) ; export JSON du graphe.
+- Mise en œuvre (lot 3a, version 0.4.0) : le graphe vit dans ADSF.Rules (`Private/Graph.ps1`), car les règles ACL et HYB en ont besoin ; `Get-ADSFControlPath` y est publique, et ADSF.Validation la réutilisera. Le graphe est calculé une fois par évaluation (cache de l'index). Chaque audit écrit `graph.json` (actifs Tier 0, chemins, nœuds et arcs utiles) et `paths.csv` (un chemin par identité d'entrée), hachés dans le manifeste de l'audit ; la page HTML affiche les 200 chemins les plus courts.
+- Limites connues au lot 3a : le blocage d'héritage des GPO est ignoré (sur-approximation), les ACL du SYSVOL ne sont pas lues, un refus n'annule que l'autorisation du même SID, l'écriture de gPLink n'est pas une arête (elle suppose une GPO déjà contrôlée). La collecte ne garde que les ACE à droits dangereux ; l'option des ACL complètes (`-FullAcl`) est reportée.
 
 ### Retrait de RC4 et fin de NTLM
 
@@ -255,9 +257,9 @@ Les dépendances descendent toujours : un module n'appelle que les couches situ�
 | ADSF.Configuration | Chargement et validation des .psd1, profils, conventions de nommage | Get-ADSFConfiguration, Test-ADSFConfiguration | Non |
 | ADSF.Discovery | Forêt, domaines, DC, niveaux fonctionnels, FSMO, sites, approbations, schéma | Get-ADSFTopology | Non |
 | ADSF.Inventory | Collecte des objets, ACL, GPO et SYSVOL ; écriture du snapshot | New-ADSFSnapshot, Import-ADSFSnapshot | Non |
-| ADSF.Rules | Catalogue, évaluation, dérogations, scores | Get-ADSFRule, Invoke-ADSFRuleEvaluation | Non |
+| ADSF.Rules | Catalogue, évaluation, dérogations, scores, graphe des chemins de contrôle | Get-ADSFRule, Invoke-ADSFRuleEvaluation, Get-ADSFControlPath | Non |
 | ADSF.Audit | Orchestration collecte et évaluation, comparaison de snapshots | Invoke-ADSFAudit, Compare-ADSFSnapshot | Non |
-| ADSF.Validation | État cible contre état réel, conflits, graphe des chemins de contrôle, séparation des tiers | Compare-ADSFTargetState, Get-ADSFControlPath, Test-ADSFTierSeparation | Non |
+| ADSF.Validation | État cible contre état réel, conflits, séparation des tiers (réutilise le graphe d'ADSF.Rules) | Compare-ADSFTargetState, Test-ADSFTierSeparation | Non |
 | ADSF.Tiering | Modèle de tiering traduit en plans : OU, groupes, délégations, silos | New-ADSFTierPlan | Via ADSF.Plan |
 | ADSF.GPO | GPO depuis gabarits, import de baselines, liens, documentation | New-ADSFGpoPlan, Export-ADSFGpoDocumentation | Via ADSF.Plan |
 | ADSF.Hardening | Constats traduits en plans de remédiation, cinq modes | Invoke-ADSFHardening, New-ADSFRemediationPlan | Via ADSF.Plan |

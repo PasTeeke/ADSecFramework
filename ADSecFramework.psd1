@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'ADSecFramework.psm1'
-    ModuleVersion        = '0.3.0'
+    ModuleVersion        = '0.4.0'
     GUID                 = '7c1e5f0a-3b2d-4e8a-9f61-2d8c4b7a1e35'
     Author               = 'ADSecFramework'
     CompanyName          = 'ADSecFramework'

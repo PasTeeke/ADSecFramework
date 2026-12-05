@@ -59,7 +59,7 @@
         Write-Warning -Message ($script:Strings.Tier0AssetUnresolved -f $unresolved)
     }
     if (-not [string]::IsNullOrEmpty($GraphPath)) {
-        Export-ADSFControlGraph -Graph $graph -Path $GraphPath -SnapshotId $index.SnapshotId
+        Export-ADSFControlGraph -Index $index -Graph $graph -Path $GraphPath
     }
     foreach ($path in Get-ADSFGraphPath -Index $index -Graph $graph) {
         $match = $false

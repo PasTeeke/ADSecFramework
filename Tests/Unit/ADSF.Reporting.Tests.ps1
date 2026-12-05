@@ -70,3 +70,41 @@ Describe 'Export-ADSFReport' {
         Test-Path -LiteralPath (Join-Path -Path $TestDrive -ChildPath 'simulation') | Should -BeFalse
     }
 }
+
+Describe 'Export-ADSFReport -ControlGraph' {
+    BeforeAll {
+        $step = [pscustomobject]@{ Kind = 'GenericAll'; Detail = $null; To = 'Domain Admins' }
+        $paths = foreach ($i in 1..201) {
+            [pscustomobject]@{
+                Principal = ('<b>u{0:000}' -f $i); PrincipalType = 'User'; DistinguishedName = ('CN=u{0},DC=t' -f $i); Sid = $null; MemberCount = $null
+                FirstRight = 'GenericAll'; Target = 'Domain Admins'; TargetReason = 'Groupe'; Hops = 1; Path = ('=u{0}' -f $i); Explanation = 'texte'; Steps = @($step)
+            }
+        }
+        $graph = [pscustomobject]@{
+            Paths  = @($paths)
+            Assets = @([pscustomobject]@{ Name = 'HV-01'; Source = 'Declared'; Role = 'Déclaré'; Resolved = $false })
+        }
+        $folder = Join-Path -Path $TestDrive -ChildPath 'graphe'
+        $script:GraphFiles = @(Export-ADSFReport -Finding @() -ControlGraph $graph -Path $folder -Confirm:$false)
+        $script:GraphHtml = [System.IO.File]::ReadAllText((Join-Path -Path $folder -ChildPath 'report.html'))
+        $script:PathsCsv = @([System.IO.File]::ReadAllLines((Join-Path -Path $folder -ChildPath 'paths.csv')))
+    }
+
+    It 'écrit aussi paths.csv, une ligne par chemin, protégé contre les formules' {
+        @($script:GraphFiles.Name | Sort-Object) | Should -Be @('findings.csv', 'paths.csv', 'report.html')
+        $script:PathsCsv.Count | Should -Be 202
+        $script:PathsCsv[1] | Should -Match '"''=u1"'
+    }
+
+    It 'limite la page aux 200 premiers chemins et renvoie au CSV' {
+        ([regex]::Matches($script:GraphHtml, '<li class="cp">')).Count | Should -Be 200
+        $script:GraphHtml | Should -Match '200 chemins les plus courts sur 201'
+    }
+
+    It 'encode les noms et signale les actifs introuvables' {
+        $script:GraphHtml | Should -Not -Match '<b>u001'
+        $script:GraphHtml | Should -Match '&lt;b&gt;u001'
+        $script:GraphHtml | Should -Match 'HV-01'
+        $script:GraphHtml | Should -Match 'Introuvable'
+    }
+}

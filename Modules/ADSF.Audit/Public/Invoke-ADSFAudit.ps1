@@ -10,7 +10,7 @@
              client est réutilisée ;
           2. prend le snapshot de l'annuaire et du SYSVOL (New-ADSFSnapshot) ;
           3. évalue les règles avec les seuils et les dérogations du profil client ;
-          4. écrit dans <dossier de session>\Audit\<AuditId>\ : report.html, findings.csv,
+          4. écrit dans <dossier de session>\Audit\<AuditId>\ : report.html, findings.csv, paths.csv, graph.json,
              findings.json, summary.json et manifest.json (empreintes SHA-256 des fichiers) ;
           5. ferme la session si elle l'a ouverte.
         Avec -SnapshotPath, elle évalue un snapshot déjà pris, sans annuaire ni session ; le

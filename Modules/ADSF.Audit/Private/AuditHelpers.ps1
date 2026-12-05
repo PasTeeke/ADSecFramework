@@ -94,6 +94,8 @@ function Invoke-ADSFAuditCore {
     if ($null -ne $Thresholds) { $evaluation['Thresholds'] = $Thresholds }
     if (-not [string]::IsNullOrEmpty($Tier0AssetsPath)) { $evaluation['Tier0AssetsPath'] = $Tier0AssetsPath }
     if ($null -ne $Rule -and $Rule.Count -gt 0) { $evaluation['Rule'] = $Rule }
+    $graphPath = Join-Path -Path $auditPath -ChildPath 'graph.json'
+    $evaluation['GraphPath'] = $graphPath
     $findings = @(Invoke-ADSFRuleEvaluation @evaluation)
     $score = $findings | Measure-ADSFScore
     $catalog = Test-ADSFRuleCatalog
@@ -136,10 +138,20 @@ function Invoke-ADSFAuditCore {
     }
     Write-ADSFAuditJson -Path (Join-Path -Path $auditPath -ChildPath 'findings.json') -InputObject $findings
     Write-ADSFAuditJson -Path (Join-Path -Path $auditPath -ChildPath 'summary.json') -InputObject $summary
-    $null = Export-ADSFReport -Finding $findings -Score $score -Metadata $metadata -Rule @(Get-ADSFRule) -Path $auditPath -Confirm:$false
+    $report = @{ Finding = $findings; Score = $score; Metadata = $metadata; Rule = @(Get-ADSFRule); Path = $auditPath }
+    if (Test-Path -LiteralPath $graphPath -PathType Leaf) {
+        $report['ControlGraph'] = [System.IO.File]::ReadAllText($graphPath, $script:Utf8NoBom) | ConvertFrom-Json
+    }
+    $null = Export-ADSFReport @report -Confirm:$false
     $files = [ordered]@{}
     foreach ($name in $script:AuditFiles) {
         $files[$name] = Get-ADSFAuditFileHash -Path (Join-Path -Path $auditPath -ChildPath $name)
+    }
+    foreach ($name in $script:AuditOptionalFiles) {
+        $file = Join-Path -Path $auditPath -ChildPath $name
+        if (Test-Path -LiteralPath $file -PathType Leaf) {
+            $files[$name] = Get-ADSFAuditFileHash -Path $file
+        }
     }
     $snapshotManifest = Join-Path -Path $SnapshotPath -ChildPath 'manifest.json'
     if (Test-Path -LiteralPath $SnapshotPath -PathType Leaf) { $snapshotManifest = $SnapshotPath }

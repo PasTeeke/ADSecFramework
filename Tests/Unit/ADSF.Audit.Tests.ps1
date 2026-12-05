@@ -32,6 +32,25 @@ Describe 'Invoke-ADSFAudit -SnapshotPath' {
         }
     }
 
+    It 'écrit le graphe et les chemins de contrôle, empreintes comprises' {
+        $graph = [System.IO.File]::ReadAllText((Join-Path -Path $script:Result.Path -ChildPath 'graph.json')) | ConvertFrom-Json
+        @($graph.Paths.Principal | Sort-Object) | Should -Be @('GG-Lyon', 'GG-Paris', 'j.martin')
+        @($graph.Assets.Name) | Should -Contain 'SRV-SYNC$'
+        $manifest = [System.IO.File]::ReadAllText((Join-Path -Path $script:Result.Path -ChildPath 'manifest.json')) | ConvertFrom-Json
+        $manifest.Files.'graph.json' | Should -Not -BeNullOrEmpty
+        $manifest.Files.'paths.csv' | Should -Not -BeNullOrEmpty
+        $html = [System.IO.File]::ReadAllText((Join-Path -Path $script:Result.Path -ChildPath 'report.html'))
+        $html | Should -Match 'id="chemins"'
+        $html | Should -Match 'id="actifs"'
+    }
+
+    It 'refuse des chemins modifiés après l''audit (ADSF.AUD.004)' {
+        $copy = Join-Path -Path $TestDrive -ChildPath 'chemins-alteres'
+        Copy-Item -LiteralPath $script:Result.Path -Destination $copy -Recurse
+        Add-Content -LiteralPath (Join-Path -Path $copy -ChildPath 'paths.csv') -Value 'ligne ajoutée'
+        { Get-ADSFAuditResult -Path $copy } | Should -Throw -ErrorId 'ADSF.AUD.004*'
+    }
+
     It 'évalue les 54 règles et calcule le score' {
         $script:Result.RuleCount | Should -Be 54
         $script:Result.Global | Should -Be 100

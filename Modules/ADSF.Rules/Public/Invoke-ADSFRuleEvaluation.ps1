@@ -21,6 +21,8 @@
         Fichier de dérogations du client (Exceptions.psd1).
     .PARAMETER Tier0AssetsPath
         Fichier d'actifs Tier 0 du client (Tier0Assets.psd1) : ces actifs deviennent des cibles du graphe des chemins de contrôle.
+    .PARAMETER GraphPath
+        Écrit aussi le graphe des chemins de contrôle (actifs Tier 0, chemins, nœuds et arcs utiles) dans ce fichier JSON, si le snapshot porte la collection des permissions.
     .PARAMETER Thresholds
         Seuils de la fiche de mission (InactiveDays, KrbtgtPasswordMaxAgeDays...), prioritaires sur ceux des règles.
     .PARAMETER SkipIntegrityCheck
@@ -43,6 +45,8 @@
         [string]$ExceptionsPath,
 
         [string]$Tier0AssetsPath,
+
+        [string]$GraphPath,
 
         [System.Collections.IDictionary]$Thresholds,
 
@@ -81,5 +85,8 @@
         $result = [pscustomobject]$finding
         $result.PSObject.TypeNames.Insert(0, 'ADSF.Finding')
         $result
+    }
+    if (-not [string]::IsNullOrEmpty($GraphPath) -and @(Get-ADSFIndexRecord -Index $index -Type 'PermissionFilter').Count -gt 0) {
+        Export-ADSFControlGraph -Index $index -Graph (New-ADSFControlGraph -Index $index) -Path $GraphPath
     }
 }

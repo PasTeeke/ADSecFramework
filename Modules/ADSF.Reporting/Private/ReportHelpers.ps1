@@ -183,14 +183,124 @@ td.nw{white-space:nowrap}td.obj{min-width:9em}td.num{text-align:right;font-varia
 .sv{font-weight:600;color:var(--sev)}
 .st-NonCompliant{font-weight:600}.st-Compliant{color:var(--ok)}.st-NotEvaluated,.st-NotApplicable{color:var(--muted)}
 .exc{font-size:13.5px;margin:12px 0 0;padding-left:18px}
+.trunc{margin-top:22px}
+.paths{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--rule)}
+.cp{display:grid;grid-template-columns:240px 1fr;gap:6px 16px;padding:12px 0;border-bottom:1px solid var(--rule);break-inside:avoid-page}
+.cp .who b{display:block;font:600 15px var(--head);overflow-wrap:anywhere}.cp .who small{color:var(--muted);font-size:12.5px}
+.hops{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;font-size:14px}
+.hops li{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.edge{font:600 12px/1 var(--head);font-stretch:condensed;color:var(--sev-High);background:#fdeceb;padding:5px 13px 5px 8px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hops .to{overflow-wrap:anywhere;margin-right:4px}
+.hops .t0 .to{background:var(--ink);color:var(--paper);padding:3px 8px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hops .t0 small{flex-basis:100%;color:var(--muted);font-size:12.5px}
 .none{padding:18px 0;color:var(--muted)}
 footer{margin-top:56px;padding-top:12px;border-top:1px solid var(--rule);color:var(--muted);font-size:12.5px}
 .s-Critical{--sev:var(--sev-Critical)}.s-High{--sev:var(--sev-High)}.s-Medium{--sev:var(--sev-Medium)}.s-Low{--sev:var(--sev-Low)}.s-Info{--sev:var(--sev-Info)}
 .t-NonCompliant{background:var(--sev)}
 .t-Exception{background:repeating-linear-gradient(135deg,var(--paper) 0 4px,var(--wash) 4px 8px);color:var(--sev);border-color:var(--sev)}
-@media (max-width:720px){body{padding:24px 16px 40px}h1{font-size:27px}.row{grid-template-columns:1fr auto;gap:8px 12px}.row .tiles{grid-column:1/-1}.meta,.fix{grid-template-columns:1fr}.meta dd,.fix dd{margin-bottom:6px}table{display:block;overflow-x:auto}}
+@media (max-width:720px){body{padding:24px 16px 40px}h1{font-size:27px}.row{grid-template-columns:1fr auto;gap:8px 12px}.cp{grid-template-columns:1fr}.row .tiles{grid-column:1/-1}.meta,.fix{grid-template-columns:1fr}.meta dd,.fix dd{margin-bottom:6px}table{display:block;overflow-x:auto}}
 @media print{body{max-width:none;padding:0;font-size:10.5pt}h2{break-after:avoid}a{color:inherit;text-decoration:none}.tile{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:16mm 14mm}}
 '@
+
+function New-ADSFHtmlControlSection {
+    <#
+    .SYNOPSIS
+        Sections du rapport tirées du graphe : chemins de contrôle vers le Tier 0 (les plus courts d'abord, MaxPath au plus) et actifs Tier 0 hors administration.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Construit une chaîne en mémoire.')]
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [object]$ControlGraph,
+
+        [int]$MaxPath = 200
+    )
+
+    $s = $script:Strings
+    $h = { param($v) ConvertTo-ADSFHtmlText -Value $v }
+    $sb = [System.Text.StringBuilder]::new()
+    $paths = @(@(Get-ADSFReportValue -InputObject $ControlGraph -Name 'Paths') | Where-Object -FilterScript { $null -ne $_ } |
+            Sort-Object -Property @{ Expression = { [int]$_.Hops } }, @{ Expression = { [string]$_.Principal } })
+
+    $null = $sb.AppendLine(('<section id="chemins"><h2>{0}</h2><p class="intro">{1}</p>' -f (& $h $s.PathsTitle), (& $h $s.PathsIntro)))
+    if ($paths.Count -eq 0) {
+        $null = $sb.AppendLine(('<p class="none">{0}</p>' -f (& $h $s.PathsNone)))
+    }
+    else {
+        $groups = @($paths | Where-Object -FilterScript { [string]$_.PrincipalType -eq 'Group' })
+        $members = 0
+        foreach ($group in $groups) {
+            if ($null -ne $group.MemberCount) { $members += [int]$group.MemberCount }
+        }
+        $targets = @($paths | ForEach-Object -Process { [string]$_.Target } | Sort-Object -Unique)
+        $entriesNote = $s.PathsEntriesNoGroup
+        if ($groups.Count -gt 0 -and $members -gt 0) { $entriesNote = $s.PathsEntriesNote -f $groups.Count, $members }
+        elseif ($groups.Count -gt 0) { $entriesNote = $s.PathsEntriesGroups -f $groups.Count }
+        $shortest = $s.PathsShortestOne
+        if ([int]$paths[0].Hops -gt 1) { $shortest = $s.PathsShortestValue -f [int]$paths[0].Hops }
+        $null = $sb.AppendLine('<dl class="figures">')
+        foreach ($figure in @(
+                @($s.PathsEntries, $paths.Count, $entriesNote),
+                @($s.PathsShortest, $shortest, $s.PathsShortestNote),
+                @($s.PathsTargets, $targets.Count, $s.PathsTargetsNote))) {
+            $null = $sb.AppendLine(('<div><dt>{0}</dt><dd>{1}<small>{2}</small></dd></div>' -f (& $h $figure[0]), (& $h $figure[1]), (& $h $figure[2])))
+        }
+        $null = $sb.AppendLine('</dl>')
+        if ($paths.Count -gt $MaxPath) {
+            $null = $sb.AppendLine(('<p class="intro trunc">{0}</p>' -f (& $h ($s.PathsTruncated -f $MaxPath, $paths.Count))))
+        }
+        else {
+            $null = $sb.AppendLine(('<p class="intro trunc">{0}</p>' -f (& $h $s.PathsFiles)))
+        }
+        $null = $sb.AppendLine('<ul class="paths">')
+        foreach ($path in @($paths | Select-Object -First $MaxPath)) {
+            $about = Get-ADSFReportLabel -Prefix 'Principal' -Code ([string]$path.PrincipalType)
+            if ($null -ne $path.MemberCount -and [int]$path.MemberCount -gt 0) {
+                $about = '{0}, {1}' -f $about, ($s.PathMembers -f $path.MemberCount)
+            }
+            $null = $sb.AppendLine(('<li class="cp"><div class="who"><b>{0}</b><small>{1}</small></div><ol class="hops" aria-label="{2}">' -f (& $h $path.Principal), (& $h $about), (& $h $path.Explanation)))
+            $steps = @(@($path.Steps) | Where-Object -FilterScript { $null -ne $_ })
+            for ($i = 0; $i -lt $steps.Count; $i++) {
+                $step = $steps[$i]
+                $edge = [string]$step.Kind
+                if (-not [string]::IsNullOrEmpty([string]$step.Detail)) {
+                    $edge = '{0} ({1})' -f $step.Kind, $step.Detail
+                }
+                if ($i -eq $steps.Count - 1) {
+                    $null = $sb.AppendLine(('<li class="t0"><span class="edge">{0}</span><b class="to">{1}</b><small>{2}</small></li>' -f (& $h $edge), (& $h $step.To), (& $h ($s.PathTarget -f $path.TargetReason))))
+                }
+                else {
+                    $null = $sb.AppendLine(('<li><span class="edge">{0}</span><span class="to">{1}</span></li>' -f (& $h $edge), (& $h $step.To)))
+                }
+            }
+            $null = $sb.AppendLine('</ol></li>')
+        }
+        $null = $sb.AppendLine('</ul>')
+    }
+    $null = $sb.AppendLine('</section>')
+
+    $assets = @(@(Get-ADSFReportValue -InputObject $ControlGraph -Name 'Assets') | Where-Object -FilterScript { $null -ne $_ })
+    $null = $sb.AppendLine(('<section id="actifs"><h2>{0}</h2><p class="intro">{1}</p>' -f (& $h $s.AssetsTitle), (& $h $s.AssetsIntro)))
+    if ($assets.Count -eq 0) {
+        $null = $sb.AppendLine(('<p class="none">{0}</p>' -f (& $h $s.AssetsNone)))
+    }
+    else {
+        $null = $sb.AppendLine(('<table><thead><tr><th>{0}</th><th>{1}</th><th>{2}</th><th>{3}</th></tr></thead><tbody>' -f (& $h $s.AssetName), (& $h $s.AssetRole), (& $h $s.AssetSource), (& $h $s.AssetState)))
+        foreach ($asset in @($assets | Sort-Object -Property @{ Expression = { [bool]$_.Resolved } }, @{ Expression = { [string]$_.Source } }, @{ Expression = { [string]$_.Name } })) {
+            $state = $s.AssetResolved
+            $class = 'st-Compliant'
+            if ($asset.Resolved -ne $true) {
+                $state = $s.AssetUnresolved
+                $class = 'st-NonCompliant'
+            }
+            $null = $sb.AppendLine(('<tr><td class="obj">{0}</td><td>{1}</td><td class="nw">{2}</td><td class="nw {3}">{4}</td></tr>' -f (& $h $asset.Name), (& $h $asset.Role), (& $h (Get-ADSFReportLabel -Prefix 'AssetSource' -Code ([string]$asset.Source))), $class, (& $h $state)))
+        }
+        $null = $sb.AppendLine('</tbody></table>')
+    }
+    $null = $sb.AppendLine('</section>')
+    return $sb.ToString()
+}
 
 function New-ADSFHtmlReport {
     <#
@@ -211,7 +321,10 @@ function New-ADSFHtmlReport {
         [System.Collections.IDictionary]$Metadata,
 
         [AllowNull()]
-        [hashtable]$RuleById
+        [hashtable]$RuleById,
+
+        [AllowNull()]
+        [object]$ControlGraph
     )
 
     $s = $script:Strings
@@ -349,6 +462,10 @@ function New-ADSFHtmlReport {
         $null = $sb.AppendLine('</article>')
     }
     $null = $sb.AppendLine('</section>')
+
+    if ($null -ne $ControlGraph) {
+        $null = $sb.Append((New-ADSFHtmlControlSection -ControlGraph $ControlGraph))
+    }
 
     # Liste complète.
     $null = $sb.AppendLine(('<section><h2>{0}</h2><table><thead><tr><th>{1}</th><th>{2}</th><th>{3}</th><th>{4}</th><th>{5}</th><th>{6}</th></tr></thead><tbody>' -f (& $h $s.Findings), (& $h $s.Rule), (& $h $s.Name), (& $h $s.Severity), (& $h $s.Status), (& $h $s.Objects), (& $h $s.Cause)))

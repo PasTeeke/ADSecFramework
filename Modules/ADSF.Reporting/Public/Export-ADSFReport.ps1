@@ -1,7 +1,7 @@
 ﻿function Export-ADSFReport {
     <#
     .SYNOPSIS
-        Écrit le rapport d'un audit : page HTML autonome (report.html) et constats au format CSV (findings.csv).
+        Écrit le rapport d'un audit : page HTML autonome (report.html), constats au format CSV (findings.csv) et, avec -ControlGraph, chemins de contrôle au format CSV (paths.csv).
     .DESCRIPTION
         La page HTML ne charge aucune ressource externe et n'exécute aucun script ; toutes les
         valeurs venant de l'annuaire y sont encodées. Le CSV (séparateur point-virgule, UTF-8
@@ -16,6 +16,8 @@
         Informations d'en-tête : Client, Mission, Domain, SnapshotId, CollectedAt, AuditId, Catalog, FrameworkVersion.
     .PARAMETER Rule
         Règles du catalogue (Get-ADSFRule), pour la description, la remédiation et les risques.
+    .PARAMETER ControlGraph
+        Graphe des chemins de contrôle (contenu de graph.json écrit par Invoke-ADSFRuleEvaluation -GraphPath) : ajoute au rapport les chemins vers le Tier 0 et les actifs Tier 0, et écrit paths.csv.
     .PARAMETER Path
         Dossier de destination (créé s'il n'existe pas).
     .PARAMETER Format
@@ -39,6 +41,8 @@
 
         [object[]]$Rule,
 
+        [object]$ControlGraph,
+
         [Parameter(Mandatory)]
         [string]$Path,
 
@@ -60,7 +64,7 @@
         }
         if ($Format -contains 'Html') {
             $file = Join-Path -Path $directory -ChildPath 'report.html'
-            $html = New-ADSFHtmlReport -Finding $Finding -Score $Score -Metadata $Metadata -RuleById $ruleById
+            $html = New-ADSFHtmlReport -Finding $Finding -Score $Score -Metadata $Metadata -RuleById $ruleById -ControlGraph $ControlGraph
             [System.IO.File]::WriteAllText($file, $html, $script:Utf8Bom)
             Get-Item -LiteralPath $file
         }
@@ -94,6 +98,28 @@
             $lines = @($rows.ToArray() | ConvertTo-Csv -Delimiter ';' -NoTypeInformation)
             [System.IO.File]::WriteAllText($file, (($lines -join "`r`n") + "`r`n"), $script:Utf8Bom)
             Get-Item -LiteralPath $file
+            if ($null -ne $ControlGraph) {
+                $pathRows = [System.Collections.Generic.List[object]]::new()
+                $paths = @(@(Get-ADSFReportValue -InputObject $ControlGraph -Name 'Paths') | Where-Object -FilterScript { $null -ne $_ } |
+                        Sort-Object -Property @{ Expression = { [int]$_.Hops } }, @{ Expression = { [string]$_.Principal } })
+                foreach ($controlPath in $paths) {
+                    $row = [ordered]@{}
+                    foreach ($column in @('Principal', 'PrincipalType', 'DistinguishedName', 'Sid', 'MemberCount', 'FirstRight', 'Target', 'TargetReason', 'Hops', 'Path', 'Explanation')) {
+                        $row[$column] = ConvertTo-ADSFCsvSafeValue -Value (Get-ADSFReportValue -InputObject $controlPath -Name $column)
+                    }
+                    $pathRows.Add([pscustomobject]$row)
+                }
+                $file = Join-Path -Path $directory -ChildPath 'paths.csv'
+                $text = ''
+                if ($pathRows.Count -gt 0) {
+                    $text = (@($pathRows.ToArray() | ConvertTo-Csv -Delimiter ';' -NoTypeInformation) -join "`r`n") + "`r`n"
+                }
+                else {
+                    $text = '"Principal";"PrincipalType";"DistinguishedName";"Sid";"MemberCount";"FirstRight";"Target";"TargetReason";"Hops";"Path";"Explanation"' + "`r`n"
+                }
+                [System.IO.File]::WriteAllText($file, $text, $script:Utf8Bom)
+                Get-Item -LiteralPath $file
+            }
         }
     }
     catch {

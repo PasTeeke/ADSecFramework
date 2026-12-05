@@ -168,3 +168,21 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   validé sur labo sous Windows PowerShell 5.1. Note : la GPO à cpassword sort aussi « vide » (GPO-003),
   car le script écrit dans SYSVOL sans incrémenter la version ; à reprendre au lot 3.
 - Prochaine étape : note de conception du lot 3a (graphe de contrôle, catégories ACL, TIER, HYB).
+
+## Lot 3a livré (05/12/2026) : version 0.4.0
+- Note de conception validée (« ça me va »), avec deux remarques : ne pas supposer un AD déjà en
+  tiers ni un Entra Connect présent (règles TIER et HYB Non applicables dans ce cas), et option des
+  ACL complètes à intégrer plus tard (`-FullAcl`, reportée).
+- Collectes permissions et tier0hints ; graphe de contrôle dans ADSF.Rules (Private/Graph.ps1) et
+  `Get-ADSFControlPath` ; 12 règles ACL, TIER et HYB (54 au catalogue) ; fichier Tier0Assets du client.
+- Rapport : chemins de contrôle (200 au plus dans la page, tous dans paths.csv) et actifs Tier 0 ;
+  graph.json et paths.csv hachés dans le manifeste de l'audit. Vérifié par capture sur bureau et mobile.
+- Écarts à la note : la collecte des permissions passe par Get-ADObject (testable par simulation) et
+  non par System.DirectoryServices, à mesurer au labo ; arcs LinkGpo et WriteGpLink retirés
+  (sur-approximation) ; ACL-005 reporté faute de source vérifiable.
+- Mesure hors labo (PowerShell 7, données synthétiques) : index 0,8 s, graphe de 52 000 nœuds et
+  168 000 arcs en 18,9 s, chemins en 1,5 s. À mesurer sous 5.1 au labo avec New-ADSFLabPopulation.ps1.
+- Tests : build complet vert sous PowerShell 7 (Linux). Non exécutés : Windows PowerShell 5.1, labo AD,
+  nouveaux scripts de labo (jamais lancés).
+- À vérifier au labo : audit propre, puis Set-ADSFLabFault.ps1 (chaque chemin semé doit sortir dans
+  ACL-001, ACL-002, ACL-003, HYB-001, HYB-002), Remove-ADSFLabFault.ps1, puis la population et la mesure.

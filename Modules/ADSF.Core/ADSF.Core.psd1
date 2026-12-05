@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'ADSF.Core.psm1'
-    ModuleVersion        = '0.3.0'
+    ModuleVersion        = '0.4.0'
     GUID                 = '5f2c8a93-1d7e-4f4b-b6a2-9e3d0c8f7a21'
     Author               = 'ADSecFramework'
     CompanyName          = 'ADSecFramework'

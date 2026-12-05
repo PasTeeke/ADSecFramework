@@ -3,6 +3,35 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.0] - 2026-12-05
+
+Lot 3a : graphe des chemins de contrôle et Tier 0, selon la note de conception validée.
+Aucune écriture dans l'annuaire.
+
+### Ajouté
+
+- Collectes `permissions` (ACE dangereuses et propriétaires des objets, filtrées sur un jeu
+  de droits fixe, ACE des administrateurs du domaine et de SYSTEM écartées) et `tier0hints`
+  (AD CS, Entra Connect, Cloud Sync, SSO transparent, Exchange). Seule la description des
+  comptes `MSOL_` est lue, pour en extraire le nom du serveur de synchronisation.
+- Graphe des chemins de contrôle dans `ADSF.Rules` et fonction `Get-ADSFControlPath` : identités
+  hors Tier 0 qui peuvent, de proche en proche, prendre le contrôle d'un actif Tier 0, avec le
+  chemin le plus court expliqué en français.
+- 12 règles : ACL-001 à 004 et ACL-006, TIER-001 à 004, HYB-001 à 003 (catalogue de 54 règles).
+- Fichier d'actifs Tier 0 déclarés par le client (schéma `Tier0Assets`, `Tier0AssetsPath` du
+  profil) ; `ADSF.RULE.006` et `ADSF.RULE.007`.
+- Rapport : sections « Chemins de contrôle vers le Tier 0 » (200 chemins au plus) et « Actifs
+  Tier 0 hors administration » ; l'audit écrit aussi `paths.csv` et `graph.json`, hachés dans
+  son manifeste. `Invoke-ADSFRuleEvaluation -GraphPath`, `Export-ADSFReport -ControlGraph`.
+- Labo : `Set-ADSFLabFault.ps1` sème des chemins de contrôle (racine du domaine, DCSync,
+  AdminSDHolder, GPO liée aux DC, chemins en 2 et 3 étapes) et une identité hybride factice ;
+  `Remove-ADSFLabFault.ps1` retire les ACE posées hors de l'OU de labo ;
+  `New-ADSFLabPopulation.ps1` peuple un domaine `.test` pour mesurer les temps de calcul.
+
+### Reporté
+
+- Option `-FullAcl` (collecte des ACL complètes) et règle ACL-005 (source vérifiable à trouver).
+
 ## [0.3.0] - 2026-12-05
 
 Lot 2 : audit, selon la note de conception validée, avec un lancement en une seule commande.

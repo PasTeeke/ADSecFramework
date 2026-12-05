@@ -29,6 +29,8 @@ if ($null -eq $script:Strings) {
 $script:Utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
 $script:AuditFolderName = 'Audit'
 $script:AuditFiles = @('findings.json', 'summary.json', 'report.html', 'findings.csv')
+# Écrits seulement si le snapshot porte la collection des permissions.
+$script:AuditOptionalFiles = @('graph.json', 'paths.csv')
 
 # Affichage par défaut d'un résultat d'audit : l'essentiel, le détail reste dans les propriétés.
 Update-TypeData -TypeName 'ADSF.AuditResult' -DefaultDisplayPropertySet @('Domain', 'Global', 'NonCompliant', 'RuleCount', 'ReportPath') -Force

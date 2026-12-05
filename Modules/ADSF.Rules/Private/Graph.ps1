@@ -334,6 +334,7 @@ function New-ADSFControlGraph {
         FilterVersion  = $null
         Unresolved     = [System.Collections.Generic.List[string]]::new()
         UnresolvedHint = [System.Collections.Generic.List[string]]::new()
+        Assets         = [System.Collections.Generic.List[object]]::new()
     }
     $domainSid = [string]$Index.DomainSid
     $forestRootSid = $domainSid
@@ -670,8 +671,14 @@ function New-ADSFControlGraph {
             'ExchangeGroup' { $script:Strings.Tier0ExchangeGroup }
             default { $script:Strings.Tier0Hint }
         }
+        $hintResolved = $false
         if (-not [string]::IsNullOrEmpty([string]$hint.Sid) -or $graph.Nodes.ContainsKey(([string]$hint.DistinguishedName).ToLowerInvariant())) {
-            & $markTier0 (Get-ADSFGraphNodeKey -Index $Index -Sid ([string]$hint.Sid) -DistinguishedName ([string]$hint.DistinguishedName)) $reason
+            $hintKey = Get-ADSFGraphNodeKey -Index $Index -Sid ([string]$hint.Sid) -DistinguishedName ([string]$hint.DistinguishedName)
+            & $markTier0 $hintKey $reason
+            $hintResolved = (-not [string]::IsNullOrEmpty($hintKey) -and $graph.Nodes.ContainsKey($hintKey))
+        }
+        if ($hintResolved) {
+            $graph.Assets.Add([ordered]@{ Name = [string]$hint.Name; Source = 'Detected'; Role = $reason; Resolved = $true })
         }
         $server = [string]$hint.ServerName
         if (-not [string]::IsNullOrEmpty($server) -and @('CertificationAuthority', 'EntraConnectAccount') -contains [string]$hint.Kind) {
@@ -685,9 +692,11 @@ function New-ADSFControlGraph {
                     $serverReason = $script:Strings.Tier0CaServer
                 }
                 & $markTier0 $serverKey $serverReason
+                $graph.Assets.Add([ordered]@{ Name = [string]$graph.Nodes[$serverKey].Name; Source = 'Detected'; Role = $serverReason; Resolved = $true })
             }
             else {
                 $graph.UnresolvedHint.Add(('{0} ({1})' -f $server, $reason))
+                $graph.Assets.Add([ordered]@{ Name = $server; Source = 'Detected'; Role = $reason; Resolved = $false })
             }
         }
     }
@@ -706,9 +715,11 @@ function New-ADSFControlGraph {
         }
         if ($null -ne $key -and $graph.Nodes.ContainsKey($key)) {
             & $markTier0 $key $script:Strings.Tier0Declared
+            $graph.Assets.Add([ordered]@{ Name = [string]$graph.Nodes[$key].Name; Source = 'Declared'; Role = $script:Strings.Tier0Declared; Resolved = $true })
         }
         else {
             $graph.Unresolved.Add($text)
+            $graph.Assets.Add([ordered]@{ Name = $text; Source = 'Declared'; Role = $script:Strings.Tier0Declared; Resolved = $false })
         }
     }
 
@@ -846,13 +857,13 @@ function Export-ADSFControlGraph {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
+        [hashtable]$Index,
+
+        [Parameter(Mandatory)]
         [hashtable]$Graph,
 
         [Parameter(Mandatory)]
-        [string]$Path,
-
-        [AllowEmptyString()]
-        [string]$SnapshotId
+        [string]$Path
     )
 
     $nodes = [System.Collections.Generic.List[object]]::new()
@@ -875,16 +886,35 @@ function Export-ADSFControlGraph {
             $edges.Add([ordered]@{ From = $edge.From; To = $edge.To; Kind = $edge.Kind; Detail = $edge.Detail; Shortest = ($Graph.Next.ContainsKey($edge.From) -and $Graph.Next[$edge.From] -eq $edge) })
         }
     }
+    $paths = [System.Collections.Generic.List[object]]::new()
+    foreach ($controlPath in Get-ADSFGraphPath -Index $Index -Graph $Graph) {
+        $paths.Add([ordered]@{
+                Principal         = $controlPath.Principal
+                PrincipalType     = $controlPath.PrincipalType
+                DistinguishedName = $controlPath.DistinguishedName
+                Sid               = $controlPath.Sid
+                MemberCount       = $controlPath.MemberCount
+                FirstRight        = $controlPath.FirstRight
+                Target            = $controlPath.Target
+                TargetReason      = $controlPath.TargetReason
+                Hops              = $controlPath.Hops
+                Path              = $controlPath.Path
+                Explanation       = $controlPath.Explanation
+                Steps             = @($controlPath.Steps | ForEach-Object -Process { [ordered]@{ Kind = $_.Kind; Detail = $_.Detail; To = $_.To } })
+            })
+    }
     $document = [ordered]@{
-        SchemaVersion = '1.0'
-        SnapshotId    = $SnapshotId
+        SchemaVersion = '1.1'
+        SnapshotId    = [string]$Index.SnapshotId
         FilterVersion = $Graph.FilterVersion
+        Assets        = $Graph.Assets.ToArray()
+        Paths         = $paths.ToArray()
         Nodes         = $nodes.ToArray()
         Edges         = $edges.ToArray()
     }
     $folder = Split-Path -Path $Path -Parent
     if (-not [string]::IsNullOrEmpty($folder) -and -not (Test-Path -LiteralPath $folder)) {
-        $null = New-Item -Path $folder -ItemType Directory -Force
+        $null = New-Item -Path $folder -ItemType Directory -Force -WhatIf:$false -Confirm:$false
     }
     [System.IO.File]::WriteAllText($Path, (ConvertTo-Json -InputObject $document -Depth 5 -Compress), $script:Utf8NoBom)
 }

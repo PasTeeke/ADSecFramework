@@ -24,6 +24,22 @@
       lab-grp-a / b    boucle d'imbrication (ADSF-PRIV-010)
       GPO ADSF-Labo-Vide       GPO vide et non liée (ADSF-GPO-002, ADSF-GPO-003)
       GPO ADSF-Labo-Cpassword  préférence avec cpassword factice (ADSF-GPO-001)
+    Chemins de contrôle vers le Tier 0 (ACE posées hors de l'OU, retirées par Remove-ADSFLabFault.ps1) :
+      lab-acl-wd       WriteDacl sur la racine du domaine (ADSF-ACL-001)
+      lab-dcsync       droits de réplication des secrets sur la racine du domaine (ADSF-ACL-002)
+      lab-acl-sdh      contrôle total sur AdminSDHolder (ADSF-ACL-003) ; SDProp le recopie ensuite
+                       sur les comptes et groupes protégés
+      lab-grp-gpo      droit de modifier la GPO ADSF-Labo-DC, vide et liée à l'OU des contrôleurs
+                       de domaine (ADSF-ACL-001)
+      lab-grp-helpdesk droit d'ajouter des membres à lab-grp-ops, qui a WriteDacl sur l'OU des
+                       contrôleurs de domaine (chemin en 2 étapes, ADSF-ACL-001)
+      lab-deploy       réinitialisation du mot de passe de lab-ops-user, membre de lab-grp-ops
+                       (chemin en 3 étapes, ADSF-ACL-001)
+    Identité hybride factice (aucun service Entra n'est installé) :
+      MSOL_adsflab01   compte de synchronisation factice, serveur LAB-SYNC, droits de
+                       réplication (ADSF-HYB-002)
+      lab-rbcd         écriture de la délégation basée sur les ressources de LAB-SYNC (ADSF-HYB-001)
+      AZUREADSSOACC$   compte SSO factice à clé récente (ADSF-HYB-003 conforme)
 .PARAMETER Domain
     Nom DNS du domaine de labo, saisi en toutes lettres pour confirmer la cible.
 .EXAMPLE
@@ -166,4 +182,98 @@ if (Get-Module -ListAvailable -Name 'GroupPolicy') {
 else {
     Write-Warning -Message 'Module GroupPolicy absent : les écarts de GPO (ADSF-GPO-001 à 003) ne sont pas créés.'
 }
+
+# Chemins de contrôle : ACE explicites, non héritables, sur des actifs Tier 0.
+$rightGuid = @{
+    ReplicationChanges    = [guid]'1131f6aa-9c07-11d1-f79f-00c04fc2dcd2'
+    ReplicationChangesAll = [guid]'1131f6ad-9c07-11d1-f79f-00c04fc2dcd2'
+    ForceChangePassword   = [guid]'00299570-246d-11d0-a768-00aa006e0529'
+    Member                = [guid]'bf9679c0-0de6-11d0-a285-00aa003049e2'
+    AllowedToAct          = [guid]'3f78c3e5-f79a-46bd-a0b8-9d18116ddc79'
+}
+
+function Add-ADSFLabAce {
+    <#
+    .SYNOPSIS
+        Ajoute une ACE Allow non héritable pour un compte ou un groupe de l'OU de labo.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Target,
+
+        [Parameter(Mandatory)]
+        [string]$Principal,
+
+        [Parameter(Mandatory)]
+        [System.DirectoryServices.ActiveDirectoryRights]$Rights,
+
+        [guid]$ObjectType = [guid]::Empty
+    )
+
+    $sid = (Get-ADObject -Filter "SamAccountName -eq '$Principal'" -SearchBase $ou -Properties objectSid).objectSid
+    if ($null -eq $sid) {
+        throw ('{0} introuvable dans {1}.' -f $Principal, $ou)
+    }
+    if ($PSCmdlet.ShouldProcess($Target, ('Accorder {0} à {1}' -f $Rights, $Principal))) {
+        $path = 'AD:\' + $Target
+        $acl = Get-Acl -Path $path
+        $rule = New-Object -TypeName System.DirectoryServices.ActiveDirectoryAccessRule -ArgumentList $sid, $Rights, ([System.Security.AccessControl.AccessControlType]::Allow), $ObjectType, ([System.DirectoryServices.ActiveDirectorySecurityInheritance]::None)
+        $acl.AddAccessRule($rule)
+        Set-Acl -Path $path -AclObject $acl
+    }
+}
+
+function New-ADSFLabGroup {
+    <#
+    .SYNOPSIS
+        Crée un groupe global de sécurité dans l'OU de labo, s'il n'existe pas.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    if (-not (Get-ADGroup -Filter "SamAccountName -eq '$Name'" -ErrorAction SilentlyContinue) -and $PSCmdlet.ShouldProcess($Name, 'Créer le groupe de labo')) {
+        New-ADGroup -Name $Name -SamAccountName $Name -GroupScope Global -GroupCategory Security -Path $ou
+    }
+}
+
+$dcOu = [string]$adDomain.DomainControllersContainer
+$adminSdHolder = 'CN=AdminSDHolder,CN=System,{0}' -f $adDomain.DistinguishedName
+foreach ($name in @('lab-acl-wd', 'lab-dcsync', 'lab-acl-sdh', 'lab-deploy', 'lab-ops-user', 'lab-rbcd')) {
+    $null = New-ADSFLabUser -Name $name
+}
+foreach ($name in @('lab-grp-gpo', 'lab-grp-helpdesk', 'lab-grp-ops')) {
+    New-ADSFLabGroup -Name $name
+}
+Add-ADGroupMember -Identity 'lab-grp-ops' -Members 'lab-ops-user'
+Add-ADSFLabAce -Target $adDomain.DistinguishedName -Principal 'lab-acl-wd' -Rights WriteDacl
+Add-ADSFLabAce -Target $adDomain.DistinguishedName -Principal 'lab-dcsync' -Rights ExtendedRight -ObjectType $rightGuid.ReplicationChanges
+Add-ADSFLabAce -Target $adDomain.DistinguishedName -Principal 'lab-dcsync' -Rights ExtendedRight -ObjectType $rightGuid.ReplicationChangesAll
+Add-ADSFLabAce -Target $adminSdHolder -Principal 'lab-acl-sdh' -Rights GenericAll
+Add-ADSFLabAce -Target $dcOu -Principal 'lab-grp-ops' -Rights WriteDacl
+Add-ADSFLabAce -Target ((Get-ADGroup -Identity 'lab-grp-ops').DistinguishedName) -Principal 'lab-grp-helpdesk' -Rights WriteProperty -ObjectType $rightGuid.Member
+Add-ADSFLabAce -Target ((Get-ADUser -Identity 'lab-ops-user').DistinguishedName) -Principal 'lab-deploy' -Rights ExtendedRight -ObjectType $rightGuid.ForceChangePassword
+if (Get-Module -Name 'GroupPolicy') {
+    $gpoDc = Get-GPO -Name 'ADSF-Labo-DC' -ErrorAction SilentlyContinue
+    if ($null -eq $gpoDc) {
+        $gpoDc = New-GPO -Name 'ADSF-Labo-DC' -Comment 'ADSecFramework - labo (GPO vide)'
+        $null = New-GPLink -Guid $gpoDc.Id -Target $dcOu -LinkEnabled Yes
+    }
+    $null = Set-GPPermission -Guid $gpoDc.Id -TargetName 'lab-grp-gpo' -TargetType Group -PermissionLevel GpoEdit
+}
+
+# Identité hybride factice : comptes et serveur reconnus par la collecte tier0hints.
+if (-not (Get-ADComputer -Filter "SamAccountName -eq 'LAB-SYNC`$'" -ErrorAction SilentlyContinue)) {
+    New-ADComputer -Name 'LAB-SYNC' -SamAccountName 'LAB-SYNC' -Path $ou -Enabled $true -DNSHostName ('lab-sync.{0}' -f $adDomain.DNSRoot)
+}
+if (-not (Get-ADComputer -Filter "SamAccountName -eq 'AZUREADSSOACC`$'" -ErrorAction SilentlyContinue)) {
+    New-ADComputer -Name 'AZUREADSSOACC' -SamAccountName 'AZUREADSSOACC' -Path $ou -Enabled $true -Description 'ADSecFramework - compte SSO factice (labo)'
+}
+$null = New-ADSFLabUser -Name 'MSOL_adsflab01' -Extra @{ Description = 'Account created by Microsoft Azure Active Directory Connect with installation identifier adsflab01 running on computer LAB-SYNC configured to synchronize to tenant adsflab.test. (ADSecFramework - labo, factice)' }
+Add-ADSFLabAce -Target $adDomain.DistinguishedName -Principal 'MSOL_adsflab01' -Rights ExtendedRight -ObjectType $rightGuid.ReplicationChanges
+Add-ADSFLabAce -Target $adDomain.DistinguishedName -Principal 'MSOL_adsflab01' -Rights ExtendedRight -ObjectType $rightGuid.ReplicationChangesAll
+Add-ADSFLabAce -Target ((Get-ADComputer -Identity 'LAB-SYNC').DistinguishedName) -Principal 'lab-rbcd' -Rights WriteProperty -ObjectType $rightGuid.AllowedToAct
 Write-Output ('Écarts de labo créés dans {0}. Lancez maintenant : Invoke-ADSFAudit -Client Labo' -f $ou)

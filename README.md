@@ -3,8 +3,9 @@
 Framework PowerShell modulaire d'administration, de sécurisation, de tiering et d'audit
 Active Directory, conçu pour un prestataire qui intervient chez plusieurs clients.
 
-**Version 0.3.0 : lots 0 (fondations), 1 (connaissance) et 2 (audit).** Cette version lit
-l'annuaire et le SYSVOL, en écrit un snapshot, l'évalue avec 42 règles et produit un rapport.
+**Version 0.4.0 : lots 0 (fondations), 1 (connaissance), 2 (audit) et 3a (graphe de contrôle et
+Tier 0).** Cette version lit l'annuaire et le SYSVOL, en écrit un snapshot, l'évalue avec 54
+règles, calcule les chemins de contrôle vers le Tier 0 et produit un rapport.
 Elle ne modifie rien dans l'annuaire. Modules livrés :
 
 | Module | Rôle |
@@ -14,7 +15,7 @@ Elle ne modifie rien dans l'annuaire. Modules livrés :
 | `ADSF.Core` | Sessions de mission et contrôles avant opération, résolution des identités par SID, machine d'exécution, intégrité du framework, modèle de plan, purge des données de mission |
 | `ADSF.Discovery` | Topologie : forêt, domaine, DC et leur version de Windows Server, niveaux fonctionnels, FSMO, sites, approbations, schéma |
 | `ADSF.Inventory` | Snapshot : objets, ACL des objets sensibles, GPO et SYSVOL, un fichier NDJSON par collection, manifeste haché, contrôle et relecture |
-| `ADSF.Rules` | Catalogue de 42 règles (`Rules\Catalog`), fonctions de détection (`Rules\Detections`), moteur d'évaluation, dérogations, scores, fiches générées (`docs\Rules`) |
+| `ADSF.Rules` | Catalogue de 54 règles (`Rules\Catalog`), fonctions de détection (`Rules\Detections`), moteur d'évaluation, dérogations, scores, graphe des chemins de contrôle (`Get-ADSFControlPath`), fiches générées (`docs\Rules`) |
 | `ADSF.Reporting` | Rapport HTML autonome et constats au format CSV |
 | `ADSF.Audit` | `Invoke-ADSFAudit` : session, snapshot, évaluation et rapport en une commande ; `Get-ADSFAuditResult` |
 
@@ -38,23 +39,23 @@ Une seule fois par poste d'audit.
 1. Vérifiez l'empreinte de l'archive avec celle du fichier `.zip.sha256` livré à côté :
 
    ```powershell
-   (Get-FileHash .\ADSecFramework-0.3.0.zip -Algorithm SHA256).Hash.ToLower()
+   (Get-FileHash .\ADSecFramework-0.4.0.zip -Algorithm SHA256).Hash.ToLower()
    ```
 
 2. Débloquez puis décompressez l'archive, où vous voulez :
 
    ```powershell
-   Unblock-File .\ADSecFramework-0.3.0.zip
+   Unblock-File .\ADSecFramework-0.4.0.zip
    ```
 
    ```powershell
-   Expand-Archive .\ADSecFramework-0.3.0.zip -DestinationPath .\ADSecFramework-0.3.0
+   Expand-Archive .\ADSecFramework-0.4.0.zip -DestinationPath .\ADSecFramework-0.4.0
    ```
 
 3. Dans une console PowerShell élevée, lancez l'installeur depuis le dossier décompressé :
 
    ```powershell
-   .\ADSecFramework-0.3.0\ADSecFramework\Install-ADSecFramework.ps1
+   .\ADSecFramework-0.4.0\ADSecFramework\Install-ADSecFramework.ps1
    ```
 
    Il copie le paquet tel quel dans `%ProgramFiles%\WindowsPowerShell\Modules` (ou, avec
@@ -86,6 +87,8 @@ Résultat dans `<RunId>\Audit\<AuditId>\` :
 |---|---|
 | `report.html` | Rapport autonome : carte des règles par catégorie, chiffres clés, écarts à traiter avec remédiation, risques et objets concernés, liste des constats |
 | `findings.csv` | Une ligne par objet en écart (séparateur `;`, UTF-8 avec BOM) ; les valeurs qu'un tableur prendrait pour une formule sont neutralisées |
+| `paths.csv` | Un chemin de contrôle vers le Tier 0 par identité d'entrée : premier droit, cible, nombre d'étapes, chemin et explication en français |
+| `graph.json` | Actifs Tier 0 (reconnus et déclarés), chemins, nœuds et arcs utiles du graphe, pour un examen hors rapport |
 | `findings.json`, `summary.json` | Constats et scores, pour les lots suivants |
 | `manifest.json` | Empreintes SHA-256 des fichiers, du snapshot et du catalogue de règles |
 
@@ -93,8 +96,9 @@ Résultat dans `<RunId>\Audit\<AuditId>\` :
 
 ### Règles et scores
 
-42 règles en cinq catégories : comptes et groupes privilégiés (PRIV), comptes (ACC), Kerberos
-et délégation (KRB), contrôleurs de domaine (DC), stratégies de groupe (GPO). Chaque règle a sa
+54 règles en huit catégories : comptes et groupes privilégiés (PRIV), comptes (ACC), Kerberos
+et délégation (KRB), contrôleurs de domaine (DC), stratégies de groupe (GPO), permissions et
+chemins de contrôle (ACL), séparation des tiers (TIER), identité hybride Entra (HYB). Chaque règle a sa
 fiche dans `docs\Rules\`, générée depuis le catalogue par `Export-ADSFRuleDocumentation` :
 gravité, références vérifiées (points de contrôle ANSSI, cycle de vie Microsoft, MITRE ATT&CK),
 remédiation, risques et prérequis d'observation.
@@ -108,6 +112,27 @@ remédiation, risques et prérequis d'observation.
 - Dérogations : fichier `Config\Exceptions.Example.psd1` ; une dérogation expirée est sans effet
   et signalée ; certaines règles critiques n'en acceptent pas.
 - Seuils (jours d'inactivité, âge des mots de passe...) : rubrique `Thresholds` du profil client.
+- Les règles TIER sortent Non applicable tant qu'aucun modèle de tiering n'est déclaré (lot 5) ;
+  les règles HYB, tant que l'annuaire ne montre ni Entra Connect, ni Cloud Sync, ni SSO
+  transparent.
+
+### Chemins de contrôle et actifs Tier 0
+
+L'audit construit, à partir du snapshot seul, le graphe de « qui peut prendre le contrôle de
+quoi » : appartenance aux groupes, ACE dangereuses, propriétaires, héritage des conteneurs,
+portée des GPO, délégations, lecture des mots de passe gMSA. Les actifs Tier 0 sont reconnus
+automatiquement (racine du domaine, AdminSDHolder, contrôleurs de domaine, comptes et groupes
+d'administration, AD CS, comptes et serveur Entra Connect). Le rapport affiche les 200 chemins
+les plus courts et les actifs Tier 0 reconnus ou déclarés ; la liste complète est dans
+`paths.csv`.
+
+Ce que l'annuaire ne révèle pas (hyperviseurs des DC, sauvegarde, supervision, EDR, coffre de
+mots de passe) se déclare dans un fichier `Tier0Assets` (schéma `Tier0Assets`), référencé par
+`Tier0AssetsPath` dans le profil client. Pour examiner un snapshot sans audit complet :
+
+```powershell
+Get-ADSFControlPath -SnapshotPath <dossier du snapshot> -Principal 'GG-*'
+```
 
 ## Étape par étape
 
@@ -167,7 +192,7 @@ Test-ADSFSnapshot -LogPath $context.LogPath
 fonctionnels inférieurs à 2016, qui interdiront les modes d'écriture (`ADSF.DISC.002`,
 `ADSF.DISC.003`), ainsi que les DC 2016, hors support le 12 janvier 2027.
 
-`New-ADSFSnapshot` lance les douze collections listées par `Get-ADSFCollection` et écrit
+`New-ADSFSnapshot` lance les quatorze collections listées par `Get-ADSFCollection` et écrit
 `<RunId>\Snapshot\<SnapshotId>\` :
 
 | Fichier | Contenu |
@@ -176,7 +201,7 @@ fonctionnels inférieurs à 2016, qui interdiront les modes d'écriture (`ADSF.D
 | `manifest.json` | Version de schéma, identifiant `SNP-...`, client, mission, forêt, domaine, DC, compte, profil, périmètre ; pour chaque collection : fichier, statut, cause, nombre d'objets, SHA-256 |
 
 Collections : `topology`, `trusts`, `passwordpolicies`, `ous`, `users`, `computers`, `groups`,
-`serviceaccounts`, `gpos`, `gpolinks`, `sysvol`, `acls`. Les lignes triées rendent la collecte
+`serviceaccounts`, `gpos`, `gpolinks`, `sysvol`, `acls`, `permissions`, `tier0hints`. Les lignes triées rendent la collecte
 reproductible : deux snapshots d'un annuaire inchangé ont les mêmes empreintes, aux attributs
 volatils près (`lastLogonTimestamp`, `whenChanged`).
 
