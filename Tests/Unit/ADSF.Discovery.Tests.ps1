@@ -185,9 +185,9 @@ Describe 'Fonctions internes de Discovery' {
     It 'convertit un SID binaire sans API Windows' {
         InModuleScope -ModuleName 'ADSF.Discovery' -ScriptBlock {
             $bytes = [byte[]]@(1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 0x5C, 0xB2, 0xDD, 0x3B, 0x83, 0x2E, 0x2D, 0x46, 0x02, 0xA3, 0x8E, 0x28, 0xF4, 0x01, 0, 0)
-            ConvertFrom-ADSFSidBytes -Value $bytes | Should -Be 'S-1-5-21-1004384860-1177366147-680436482-500'
-            ConvertFrom-ADSFSidBytes -Value 'S-1-5-32-544' | Should -Be 'S-1-5-32-544'
-            ConvertFrom-ADSFSidBytes -Value ([byte[]]@(1, 2)) | Should -BeNullOrEmpty
+            ConvertFrom-ADSFSidByteArray -Value $bytes | Should -Be 'S-1-5-21-1004384860-1177366147-680436482-500'
+            ConvertFrom-ADSFSidByteArray -Value 'S-1-5-32-544' | Should -Be 'S-1-5-32-544'
+            ConvertFrom-ADSFSidByteArray -Value ([byte[]]@(1, 2)) | Should -BeNullOrEmpty
         }
     }
 

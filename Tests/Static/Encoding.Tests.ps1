@@ -8,8 +8,11 @@ BeforeDiscovery {
             @{ Path = $_.FullName; Name = (Get-ADSFTestRelativePath -Path $_.FullName) }
         })
     $root = Get-ADSFTestRepositoryRoot
-    $script:TextFiles = @(Get-ChildItem -LiteralPath $root -File -Recurse -Include '*.md', '*.txt' |
-            Where-Object -FilterScript { $_.FullName -notmatch '[\\/](out|\.git)[\\/]' } |
+    $script:TextFiles = @(Get-ChildItem -LiteralPath $root -File -Recurse |
+            Where-Object -FilterScript {
+                @('.md', '.txt') -contains $_.Extension.ToLowerInvariant() -and
+                $_.FullName.Substring($root.TrimEnd([char[]]@('\', '/')).Length) -notmatch '^[\\/](out|out-[^\\/]*|\.git)[\\/]'
+            } |
             ForEach-Object -Process { @{ Path = $_.FullName; Name = (Get-ADSFTestRelativePath -Path $_.FullName) } })
 }
 

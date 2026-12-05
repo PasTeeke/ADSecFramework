@@ -2,7 +2,7 @@
 # \\<domaine>\SYSVOL\<domaine>\Policies. Les mots de passe des préférences (cpassword) sont
 # détectés, jamais copiés.
 
-function ConvertFrom-ADSFSysvolBytes {
+function ConvertFrom-ADSFSysvolByteArray {
     <#
     .SYNOPSIS
         Décode un fichier texte du SYSVOL : UTF-16 (GptTmpl.inf, scripts.ini), UTF-8, ou Latin-1 (GPT.INI).
@@ -164,7 +164,7 @@ function Get-ADSFSysvolPolicyData {
             $readErrors.Add(('{0} : {1}' -f $entry.Relative, $_.Exception.Message))
             continue
         }
-        $text = ConvertFrom-ADSFSysvolBytes -Bytes $bytes
+        $text = ConvertFrom-ADSFSysvolByteArray -Bytes $bytes
         if ($isGpt) {
             $match = [regex]::Match($text, '(?im)^\s*Version\s*=\s*(?<v>\d+)')
             if ($match.Success) {

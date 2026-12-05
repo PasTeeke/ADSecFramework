@@ -456,10 +456,10 @@ Describe 'Snapshot de test (Tests/Fixtures/Snapshots)' {
 Describe 'Fonctions internes du SYSVOL' {
     It 'décode les fichiers UTF-16, UTF-8 et Latin-1' {
         InModuleScope -ModuleName 'ADSF.Inventory' -ScriptBlock {
-            ConvertFrom-ADSFSysvolBytes -Bytes ([byte[]]@(0xFF, 0xFE) + [System.Text.Encoding]::Unicode.GetBytes('Accès')) | Should -Be 'Accès'
-            ConvertFrom-ADSFSysvolBytes -Bytes ([byte[]]@(0xEF, 0xBB, 0xBF) + [System.Text.Encoding]::UTF8.GetBytes('Accès')) | Should -Be 'Accès'
-            ConvertFrom-ADSFSysvolBytes -Bytes ([byte[]]@(0x41, 0xE9)) | Should -Be 'Aé'
-            ConvertFrom-ADSFSysvolBytes -Bytes ([byte[]]@()) | Should -Be ''
+            ConvertFrom-ADSFSysvolByteArray -Bytes ([byte[]]@(0xFF, 0xFE) + [System.Text.Encoding]::Unicode.GetBytes('Accès')) | Should -Be 'Accès'
+            ConvertFrom-ADSFSysvolByteArray -Bytes ([byte[]]@(0xEF, 0xBB, 0xBF) + [System.Text.Encoding]::UTF8.GetBytes('Accès')) | Should -Be 'Accès'
+            ConvertFrom-ADSFSysvolByteArray -Bytes ([byte[]]@(0x41, 0xE9)) | Should -Be 'Aé'
+            ConvertFrom-ADSFSysvolByteArray -Bytes ([byte[]]@()) | Should -Be ''
         }
     }
 

@@ -273,7 +273,7 @@ function Get-ADSFRawSidList {
         $values = @(, $raw)
     }
     foreach ($value in $values) {
-        $sid = ConvertFrom-ADSFSidBytes -Value $value
+        $sid = ConvertFrom-ADSFSidByteArray -Value $value
         if (-not [string]::IsNullOrEmpty($sid)) {
             $sids.Add($sid)
         }
@@ -391,7 +391,7 @@ function ConvertFrom-ADSFInterval {
     return [math]::Round([math]::Abs($ticks) / 600000000.0, 2)
 }
 
-function ConvertFrom-ADSFSidBytes {
+function ConvertFrom-ADSFSidByteArray {
     <#
     .SYNOPSIS
         Convertit un SID binaire en notation S-1-... (sans API propre à Windows).

@@ -239,6 +239,27 @@ Describe 'Compatibilité Windows PowerShell 5.1' {
         $findings | Should -BeNullOrEmpty
     }
 
+    # Sous Windows PowerShell 5.1, Get-ChildItem ignore -Include et -Exclude quand le chemin est
+    # donné par -LiteralPath : tous les fichiers sont renvoyés. Filtrer avec Where-Object.
+    It '<Name> n''associe pas -LiteralPath et -Include ou -Exclude dans Get-ChildItem' -ForEach $script:Files {
+        $parsed = Get-ADSFTestAst -Path $Path
+        $commands = Find-ADSFTestAst -Ast $parsed.Ast -Predicate {
+            param($n)
+            $n -is [System.Management.Automation.Language.CommandAst] -and @('Get-ChildItem') -contains [string]$n.GetCommandName()
+        }
+        $findings = [System.Collections.Generic.List[string]]::new()
+        foreach ($command in $commands) {
+            $names = @($command.CommandElements | Where-Object -FilterScript { $_ -is [System.Management.Automation.Language.CommandParameterAst] } |
+                    ForEach-Object -Process { $_.ParameterName.ToLowerInvariant() })
+            $literal = @($names | Where-Object -FilterScript { $_.Length -ge 2 -and 'literalpath'.StartsWith($_) -or $_ -eq 'lp' -or $_ -eq 'pspath' })
+            $filter = @($names | Where-Object -FilterScript { $_.Length -ge 3 -and ('include'.StartsWith($_) -or 'exclude'.StartsWith($_)) })
+            if ($literal.Count -gt 0 -and $filter.Count -gt 0) {
+                $findings.Add(('{0}: Get-ChildItem -LiteralPath avec -Include ou -Exclude' -f $command.Extent.StartLineNumber))
+            }
+        }
+        $findings | Should -BeNullOrEmpty
+    }
+
     # L'encodage par défaut de ces cmdlets diffère entre 5.1 (ANSI, UTF-8 avec BOM) et 7
     # (UTF-8 sans BOM) : le code livré lit et écrit avec [System.IO.File] et un encodage explicite.
     It '<Name> n''utilise pas de cmdlet de fichier texte à l''encodage variable' -ForEach $script:ProductFiles {

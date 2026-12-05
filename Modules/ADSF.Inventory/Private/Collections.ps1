@@ -268,7 +268,7 @@ function Get-ADSFAccountCommonData {
         [object]$InputObject
     )
 
-    $sid = ConvertFrom-ADSFSidBytes -Value (Get-ADSFRawValue -InputObject $InputObject -Name 'objectSid')
+    $sid = ConvertFrom-ADSFSidByteArray -Value (Get-ADSFRawValue -InputObject $InputObject -Name 'objectSid')
     $uac = Get-ADSFRawScalar -InputObject $InputObject -Name 'userAccountControl'
     $encryption = Get-ADSFRawScalar -InputObject $InputObject -Name 'msDS-SupportedEncryptionTypes'
     $enabled = $null
@@ -466,7 +466,7 @@ function Get-ADSFGroupCollectionRecord {
 
     $properties = @('objectGUID', 'objectSid', 'sAMAccountName', 'groupType', 'adminCount', 'member', 'managedBy', 'sIDHistory', 'whenCreated', 'whenChanged')
     foreach ($group in Get-ADSFInventoryScopedObject -State $State -LDAPFilter '(objectClass=group)' -Properties $properties -IncludeWellKnown) {
-        $sid = ConvertFrom-ADSFSidBytes -Value (Get-ADSFRawValue -InputObject $group -Name 'objectSid')
+        $sid = ConvertFrom-ADSFSidByteArray -Value (Get-ADSFRawValue -InputObject $group -Name 'objectSid')
         $groupType = Get-ADSFRawScalar -InputObject $group -Name 'groupType'
         $scope = $null
         $category = $null

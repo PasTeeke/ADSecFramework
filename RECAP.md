@@ -112,3 +112,7 @@ HostSecFramework (dépôt séparé) reprend les principes de ce framework et pro
   membres, temps de Test-ADSFSnapshot sur un AD peuplé (une validation de schéma par ligne).
 - Prochain lot : lot 2 (Rules, Audit, Reporting ; catégories PRIV, ACC, KRB, DC, GPO), qui
   commence par sa note de conception.
+- Premier build sous Windows PowerShell 5.1 (05/12/2026) : échec sur le contrôle d'encodage, à cause
+  de `Get-ChildItem -LiteralPath ... -Include`, ignoré sous 5.1. Corrigé, avec un test statique.
+  PSScriptAnalyzer 1.23.0 désormais lancé aussi côté Linux (installé depuis GitHub) : aucun résultat
+  bloquant. Il a planté une fois (« Object reference not set ») puis est passé : relancer si besoin.

@@ -36,6 +36,7 @@
     .\Build\Build-ADSF.ps1 -Task All -CertificateThumbprint 0123456789ABCDEF0123456789ABCDEF01234567
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Script de build interactif : affichage de la progression à l''écran.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Paramètres lus par les fonctions internes du script (portée du script), que l''analyse ne suit pas.')]
 [CmdletBinding()]
 param(
     [ValidateSet('All', 'Analyze', 'Test', 'Package')]
@@ -108,9 +109,15 @@ function Get-BuildSourceFile {
         [Parameter(Mandatory)]
         [string]$Path
     )
-    $outPrefix = $script:Out.TrimEnd([char[]]@('\', '/')) + [System.IO.Path]::DirectorySeparatorChar
-    Get-ChildItem -LiteralPath $Path -Recurse -File -Include '*.ps1', '*.psm1', '*.psd1' |
-        Where-Object -FilterScript { -not $_.FullName.StartsWith($outPrefix, [System.StringComparison]::OrdinalIgnoreCase) -and $_.FullName -notmatch '[\\/]\.git[\\/]' }
+    # Filtre par extension avec Where-Object : sous Windows PowerShell 5.1, -Include est ignoré
+    # avec -LiteralPath et Get-ChildItem renverrait tous les fichiers.
+    # Les dossiers de sortie (out, et out-* renommés entre deux builds) sont exclus.
+    $root = $Path.TrimEnd([char[]]@('\', '/'))
+    Get-ChildItem -LiteralPath $Path -Recurse -File |
+        Where-Object -FilterScript {
+            @('.ps1', '.psm1', '.psd1') -contains $_.Extension.ToLowerInvariant() -and
+            $_.FullName.Substring($root.Length) -notmatch '^[\\/](out|out-[^\\/]*|\.git)[\\/]'
+        }
 }
 
 function Invoke-BuildEncodingCheck {
@@ -395,7 +402,7 @@ function Invoke-BuildPackage {
     $certificate = $null
     if (-not [string]::IsNullOrEmpty($CertificateThumbprint)) {
         $certificate = Get-BuildCodeSigningCertificate -Thumbprint $CertificateThumbprint
-        $scripts = @(Get-ChildItem -LiteralPath $stage -Recurse -File -Include '*.ps1', '*.psm1', '*.psd1')
+        $scripts = @(Get-ChildItem -LiteralPath $stage -Recurse -File | Where-Object -FilterScript { @('.ps1', '.psm1', '.psd1') -contains $_.Extension.ToLowerInvariant() })
         Add-BuildSignature -File $scripts -Certificate $certificate
         $script:BuildInfo['Signed'] = $true
         Write-BuildStep -Kind 'Ok' -Message ('{0} fichier(s) signé(s) par {1}.' -f $scripts.Count, $certificate.Subject)

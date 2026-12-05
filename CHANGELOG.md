@@ -35,6 +35,14 @@ ni écriture dans l'annuaire.
 - Le test de lecture seule couvre Discovery et Inventory, et la règle « appels AD regroupés
   dans `Private/DirectoryAccess.ps1` » s'applique à chaque module.
 
+### Corrigé
+
+- Build et tests statiques sous Windows PowerShell 5.1 : `Get-ChildItem -LiteralPath` ignore
+  `-Include`, le contrôle d'encodage visait donc tous les fichiers (signalé au premier build sur
+  Windows). Filtre par extension, dossiers `out-*` exclus, test statique contre cette association.
+- PSScriptAnalyzer : noms au singulier (`ConvertFrom-ADSFSidByteArray`,
+  `ConvertFrom-ADSFSysvolByteArray`) et paramètres du script de build signalés à tort.
+
 ### Retiré
 
 - `ADSF.Collect`, livré le même jour sans note de conception, remplacé par Discovery et

@@ -340,7 +340,7 @@ function Get-ADSFTopologyTrustRecord {
                 TrustPartner             = Get-ADSFRawScalar -InputObject $trust -Name 'trustPartner'
                 FlatName                 = Get-ADSFRawScalar -InputObject $trust -Name 'flatName'
                 DistinguishedName        = [string](Get-ADSFRawValue -InputObject $trust -Name 'DistinguishedName')
-                Sid                      = ConvertFrom-ADSFSidBytes -Value (Get-ADSFRawValue -InputObject $trust -Name 'securityIdentifier')
+                Sid                      = ConvertFrom-ADSFSidByteArray -Value (Get-ADSFRawValue -InputObject $trust -Name 'securityIdentifier')
                 TrustDirection           = $direction
                 Direction                = $directionName
                 TrustType                = $type

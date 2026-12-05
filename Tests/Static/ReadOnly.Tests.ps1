@@ -10,7 +10,7 @@ BeforeDiscovery {
     $script:Files = [System.Collections.Generic.List[hashtable]]::new()
     foreach ($moduleName in Get-ADSFTestReadOnlyModule) {
         $modulePath = Join-Path -Path (Join-Path -Path $root -ChildPath 'Modules') -ChildPath $moduleName
-        foreach ($file in Get-ChildItem -LiteralPath $modulePath -Recurse -File -Include '*.ps1', '*.psm1') {
+        foreach ($file in Get-ChildItem -LiteralPath $modulePath -Recurse -File | Where-Object -FilterScript { @('.ps1', '.psm1') -contains $_.Extension.ToLowerInvariant() }) {
             $script:Files.Add(@{ Path = $file.FullName; Name = (Get-ADSFTestRelativePath -Path $file.FullName) })
         }
     }
